@@ -1,8 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProductoRepository } from '../repositories/producto.repository';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  DatosActualizarInventario,
+  DatosActualizarProducto,
+  ProductoRepository,
+} from '../repositories/producto.repository';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
+import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
+import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
 
 @Injectable()
 export class ProductosService {
@@ -21,6 +31,18 @@ export class ProductosService {
       throw new NotFoundException(`Producto con ID ${id} no encontrado`);
     }
     return ProductoDetalleRespuestaDto.desdeEntidad(producto);
+  }
+
+  async buscarDetalleAdministrativo(
+    id: number,
+  ): Promise<ProductoAdministrativoDto> {
+    const producto = await this.repositorioProducto.buscarPorId(id);
+
+    if (!producto) {
+      throw new NotFoundException(`Producto con ID ${id} no encontrado`);
+    }
+
+    return ProductoAdministrativoDto.desdeEntidad(producto);
   }
 
   async crear(dto: CrearProductoDto): Promise<ProductoDetalleRespuestaDto> {
@@ -53,5 +75,85 @@ export class ProductosService {
     );
 
     return ProductoDetalleRespuestaDto.desdeEntidad(producto);
+  }
+
+  async actualizar(
+    id: number,
+    dto: ActualizarProductoDto,
+  ): Promise<ProductoAdministrativoDto> {
+    if (dto.idCategoria !== undefined) {
+      const categoriaExiste = await this.repositorioProducto.categoriaExiste(
+        dto.idCategoria,
+      );
+
+      if (!categoriaExiste) {
+        throw new BadRequestException(
+          `La categoría con ID ${dto.idCategoria} no existe`,
+        );
+      }
+    }
+
+    const producto = await this.repositorioProducto.actualizarConInventario(
+      id,
+      this.construirDatosProducto(dto),
+      this.construirDatosInventario(dto),
+    );
+
+    if (!producto) {
+      throw new NotFoundException(`Producto con ID ${id} no encontrado`);
+    }
+
+    return ProductoAdministrativoDto.desdeEntidad(producto);
+  }
+
+  private construirDatosProducto(
+    dto: ActualizarProductoDto,
+  ): DatosActualizarProducto {
+    const datos: DatosActualizarProducto = {};
+
+    if (dto.nombre !== undefined) {
+      datos.nombre = dto.nombre;
+    }
+    if (dto.descripcion !== undefined) {
+      datos.descripcion = dto.descripcion || null;
+    }
+    if (dto.precio !== undefined) {
+      datos.precio = dto.precio;
+    }
+    if (dto.imagenUrl !== undefined) {
+      datos.imagenUrl = dto.imagenUrl;
+    }
+    if (dto.marca !== undefined) {
+      datos.marca = dto.marca || null;
+    }
+    if (dto.idCategoria !== undefined) {
+      datos.idCategoria = dto.idCategoria;
+    }
+    if (dto.activo !== undefined) {
+      datos.activo = dto.activo;
+    }
+
+    return datos;
+  }
+
+  private construirDatosInventario(
+    dto: ActualizarProductoDto,
+  ): DatosActualizarInventario {
+    const datos: DatosActualizarInventario = {};
+
+    if (dto.idAlmacen !== undefined) {
+      datos.idAlmacen = dto.idAlmacen;
+    }
+    if (dto.ubicacionAlmacen !== undefined) {
+      datos.ubicacionAlmacen = dto.ubicacionAlmacen || null;
+    }
+    if (dto.cantidadDisponible !== undefined) {
+      datos.cantidadDisponible = dto.cantidadDisponible;
+    }
+    if (dto.stockMinimo !== undefined) {
+      datos.stockMinimo = dto.stockMinimo;
+    }
+
+    return datos;
   }
 }
