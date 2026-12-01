@@ -30,6 +30,12 @@ async function bootstrap() {
       .setTitle('EcomPacific API')
       .setDescription('API para gestión de tienda online EcomPacific')
       .setVersion('1.0')
+      .addBearerAuth({
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Token de acceso obtenido en POST /api/auth/login',
+      })
       .build();
 
     const document = SwaggerModule.createDocument(app, config);

@@ -3,12 +3,14 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ProductosService } from '../services/productos.service';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
+import { Publico } from '@modules/autenticacion/decorators/publico.decorator';
 
 @ApiTags('Productos')
 @Controller('productos')
 export class ProductosController {
   constructor(private readonly servicioProductos: ProductosService) {}
 
+  @Publico()
   @Get()
   @ApiOperation({ summary: 'Obtener catálogo de productos activos' })
   @ApiResponse({
@@ -20,6 +22,7 @@ export class ProductosController {
     return this.servicioProductos.obtenerTodos();
   }
 
+  @Publico()
   @Get(':id')
   @ApiOperation({ summary: 'Obtener producto por ID' })
   @ApiResponse({
