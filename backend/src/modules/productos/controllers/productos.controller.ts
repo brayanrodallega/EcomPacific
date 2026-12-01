@@ -1,9 +1,26 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { ProductosService } from '../services/productos.service';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
+import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { Publico } from '@modules/autenticacion/decorators/publico.decorator';
+import { Roles } from '@modules/autenticacion/decorators/roles.decorator';
+import { RolUsuario } from '@modules/autenticacion/entities/usuario.entity';
 
 @ApiTags('Productos')
 @Controller('productos')
@@ -36,5 +53,23 @@ export class ProductosController {
   ): Promise<ProductoDetalleRespuestaDto> {
     return this.servicioProductos.buscarPorId(id);
   }
-}
 
+  @Roles(RolUsuario.ADMIN)
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Crear un producto (solo administradores)' })
+  @ApiResponse({
+    status: 201,
+    description: 'Producto creado correctamente',
+    type: ProductoDetalleRespuestaDto,
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos' })
+  @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
+  @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
+  async crear(
+    @Body() dto: CrearProductoDto,
+  ): Promise<ProductoDetalleRespuestaDto> {
+    return this.servicioProductos.crear(dto);
+  }
+}

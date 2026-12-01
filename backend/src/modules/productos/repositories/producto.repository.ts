@@ -4,11 +4,32 @@ import { Producto } from '../entities/producto.entity';
 import { Inventario } from '@modules/inventario/entities/inventario.entity';
 import { Categoria } from '@modules/categorias/entities/categoria.entity';
 
+export interface DatosNuevoProducto {
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  imagenUrl: string;
+  marca: string | null;
+  idCategoria: number;
+  activo: boolean;
+}
+
+export interface DatosNuevoInventario {
+  idAlmacen: number;
+  ubicacionAlmacen: string | null;
+  cantidadDisponible: number;
+  stockMinimo: number;
+}
+
 @Injectable()
 export class ProductoRepository {
   constructor(
     @Inject(getModelToken(Producto))
     private readonly modeloProducto: typeof Producto,
+    @Inject(getModelToken(Inventario))
+    private readonly modeloInventario: typeof Inventario,
+    @Inject(getModelToken(Categoria))
+    private readonly modeloCategoria: typeof Categoria,
   ) {}
 
   async obtenerTodosActivos(): Promise<Producto[]> {
@@ -35,6 +56,47 @@ export class ProductoRepository {
           model: Categoria,
         },
       ],
+    });
+  }
+
+  async categoriaExiste(idCategoria: number): Promise<boolean> {
+    const total = await this.modeloCategoria.count({
+      where: { id: idCategoria },
+    });
+    return total > 0;
+  }
+
+  async crearConInventario(
+    datosProducto: DatosNuevoProducto,
+    datosInventario: DatosNuevoInventario,
+  ): Promise<Producto> {
+    const conexion = this.modeloProducto.sequelize;
+
+    if (!conexion) {
+      throw new Error('No hay conexión con la base de datos');
+    }
+
+    return conexion.transaction(async (transaccion) => {
+      const producto = await this.modeloProducto.create(
+        datosProducto as never,
+        { transaction: transaccion },
+      );
+
+      await this.modeloInventario.create(
+        { ...datosInventario, idProducto: producto.id } as never,
+        { transaction: transaccion },
+      );
+
+      const creado = await this.modeloProducto.findByPk(producto.id, {
+        include: [{ model: Inventario }, { model: Categoria }],
+        transaction: transaccion,
+      });
+
+      if (!creado) {
+        throw new Error('No se pudo recuperar el producto creado');
+      }
+
+      return creado;
     });
   }
 }
