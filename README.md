@@ -1,72 +1,138 @@
 # EcomPacific
 
-EcomPacific es una tienda web en desarrollo. Actualmente incluye un catálogo de demostración en React, endpoints públicos de productos en NestJS y autenticación con sesión JWT para cuentas registradas. El carrito, los pedidos y la administración de productos todavía no están implementados.
+EcomPacific es una plataforma de comercio electrónico para que una tienda publique sus productos y gestione existencias y pedidos desde un solo lugar. El alcance inicial incluye catálogo público, carrito y pedidos como invitado con pago al recoger en tienda. El administrador podrá actualizar el catálogo y dar seguimiento a los pedidos desde un panel con acceso restringido.
 
-## Estado actual
+La estructura inicial del repositorio separa el frontend, el backend y el diseño de datos. La guía de ejecución describe la configuración prevista para cuando ambos servicios estén disponibles en la rama de trabajo.
 
-| Área | Estado |
+## Tecnologías y arquitectura
+
+| Componente | Tecnologías | Responsabilidad |
+|---|---|---|
+| Frontend | React, TypeScript y Vite | Presentar el catálogo, el carrito y el panel administrativo; consumir la API REST. |
+| Backend | Node.js, NestJS, TypeScript y Sequelize | Validar solicitudes, autenticar al administrador con JWT, aplicar reglas de negocio y acceder a los datos. |
+| Base de datos | MySQL 8; MySQL Workbench opcional | Almacenar categorías, productos, cuentas administrativas, pedidos y sus detalles. |
+
+El navegador se comunica con el backend mediante HTTP. La API se organiza en módulos y separa la recepción de solicitudes, las reglas de negocio y el acceso a datos. El frontend no se conecta directamente a MySQL.
+
+## Estructura del repositorio
+
+| Ruta | Contenido |
 |---|---|
-| Frontend React, TypeScript y Vite | Catálogo y detalle de producto con datos ilustrativos; inicio de sesión; rutas privadas para cuentas administrativas. |
-| Backend NestJS y Sequelize | API de productos y endpoints de inicio, consulta y cierre de sesión. |
-| Base de datos MySQL | Migraciones para usuarios, categorías, productos e inventario; seeder de productos de demostración. |
-| Pendiente | Integrar el catálogo web con la API; CRUD de productos y categorías; carrito y pedidos; panel de administración funcional y registro de usuarios. |
+| `database/` | Diagrama entidad–relación, modelo relacional y script SQL inicial. Consulta el estado y los enlaces en la Wiki. |
+| `backend/` | Espacio para la API y sus módulos de negocio. |
+| `frontend/` | Espacio para la aplicación web y los servicios que consumen la API. |
 
-La ruta `/admin` es una pantalla de sesión básica protegida por rol. Aún no contiene herramientas de administración. La interfaz de catálogo usa datos locales definidos en `frontend/frontend-app/src/services/productService.ts`; el backend sí ofrece `GET /api/productos` y `GET /api/productos/:id`.
+### Frontend: arquitectura por capas
 
-## Requisitos
+La **capa de presentación** muestra las pantallas y sus componentes. La **capa de aplicación** coordina el estado y los flujos de uso. La **capa de infraestructura** realiza las peticiones HTTP a la API. Los tipos de dominio describen los datos del producto sin depender de React ni de HTTP.
 
-- Node.js `^20.19.0` o `>=22.12.0` y npm (requisito de Vite 8).
-- MySQL 8, con una base de datos llamada `ecompacific` (o el nombre configurado en `.env`).
+Estructura prevista:
 
-## Inicio local
+```text
+frontend/
+├── public/                        # Archivos públicos
+├── src/
+│   ├── presentation/
+│   │   ├── pages/                 # Catálogo, detalle y administración
+│   │   ├── components/            # Componentes reutilizables
+│   │   └── styles/                # Estilos de la interfaz
+│   ├── application/
+│   │   ├── hooks/                 # Carga de datos y lógica de interacción
+│   │   └── state/                 # Estado del carrito y de la sesión
+│   ├── domain/
+│   │   └── types/                 # Tipos de producto, carrito y pedido
+│   ├── infrastructure/
+│   │   └── api/                   # Cliente HTTP y servicios de la API
+│   ├── App.tsx
+│   └── main.tsx
+├── .env.example
+├── package.json
+└── vite.config.ts
+```
 
-1. Configura MySQL y crea la base de datos. Desde `backend`, copia `.env.example` a `.env`, define credenciales y reemplaza los secretos JWT por dos valores aleatorios distintos de al menos 32 caracteres.
-2. Instala dependencias y aplica migraciones/seeder:
+### Backend: arquitectura modular
 
-   ```powershell
+NestJS agrupa el código por funcionalidad. Dentro de cada módulo, los **controladores** reciben las solicitudes, los **servicios** aplican las reglas de negocio y los **repositorios** consultan o actualizan MySQL mediante Sequelize.
+
+Estructura de referencia para el desarrollo:
+
+```text
+backend/
+├── src/
+│   ├── config/                    # Configuración de la API y de MySQL
+│   ├── core/                      # Filtros, validación e interceptores
+│   ├── middlewares/               # Procesamiento transversal de solicitudes
+│   ├── modules/
+│   │   ├── productos/
+│   │   │   ├── controllers/
+│   │   │   ├── services/
+│   │   │   ├── repositories/
+│   │   │   ├── entities/
+│   │   │   ├── dto/
+│   │   │   └── productos.module.ts
+│   │   ├── autenticacion/         # Acceso administrativo, JWT y permisos
+│   │   ├── categorias/            # Categorías de productos
+│   │   └── compartido/            # Conexión y configuración de Sequelize
+│   ├── migrations/                # Evolución del esquema
+│   ├── app.module.ts
+│   └── main.ts
+├── test/
+├── .env.example
+├── package.json
+└── tsconfig.json
+```
+
+### Base de datos
+
+En `database/` se encuentran los tres entregables del diseño inicial:
+
+- [Diagrama entidad–relación](database/ModeloER.jpeg): entidades, relaciones y cardinalidades.
+- [Modelo relacional](database/modelorelacional.jpeg): tablas y relaciones mediante claves.
+- [Script SQL inicial](database/eccomercePacific.sql): definición inicial del esquema en MySQL.
+
+## Configuración local prevista
+
+Se requiere Git, Node.js y npm para las aplicaciones, y una instancia local de MySQL 8. Confirma la versión de Node.js compatible con los manifiestos del frontend y el backend cuando estén disponibles.
+
+| Componente | Variables principales | Uso o valor local de ejemplo |
+|---|---|---|
+| Backend | `PORT`, `API_PREFIX` | `3000` y `api`. |
+| Backend | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Conexión a MySQL. Ejemplo: `localhost:3306`, base `ecompacific` y un usuario local autorizado. |
+| Backend | `JWT_SECRET`, `JWT_REFRESH_SECRET` | Secretos distintos para los tokens de acceso y renovación. |
+| Backend | `CORS_ORIGIN` | Origen permitido si el navegador consulta directamente la API; por ejemplo, `http://localhost:5173` si ese es el puerto del frontend. |
+| Frontend | `VITE_API_PROXY_TARGET` | Destino del proxy local de Vite, por ejemplo `http://localhost:3000`. |
+| Frontend | `VITE_API_URL` | URL base de la API cuando no se usa el proxy; debe incluir el prefijo, por ejemplo `http://localhost:3000/api`. |
+
+Cuando exista un `.env.example` en cada servicio, úsalo como referencia para crear su `.env` local. Guarda las credenciales y secretos solo en el backend; las variables `VITE_*` son visibles en el cliente. No subas archivos `.env` con valores reales.
+
+## Ejecución local prevista
+
+Los comandos de npm aplican cuando la rama incluya los archivos `package.json` y los scripts correspondientes. La estructura inicial por sí sola no permite arrancar la aplicación.
+
+1. **Base de datos:** inicia MySQL. Aplica el [script SQL inicial](database/eccomercePacific.sql) sobre una instancia de desarrollo siguiendo el orden indicado en la Wiki. Si la versión de trabajo usa migraciones para inicializar el esquema, sigue ese flujo para evitar crear las mismas tablas dos veces.
+2. **Backend:** configura su entorno y ejecuta desde la raíz del repositorio:
+
+   ```bash
    cd backend
    npm install
-   npm run db:migrate
-   npm run db:seed
    npm run start:dev
    ```
 
-3. En otra terminal, inicia el frontend:
+3. **Frontend:** en otra terminal, desde la raíz del repositorio, configura el acceso a la API y ejecuta:
 
-   ```powershell
-   cd frontend/frontend-app
+   ```bash
+   cd frontend
    npm install
    npm run dev
    ```
 
-Vite muestra la URL local, habitualmente `http://localhost:5173`. El proxy `/api` apunta por defecto a `http://localhost:3000`; puedes cambiarlo con `VITE_API_PROXY_TARGET`.
+4. **Verificación:** abre la URL que muestre Vite y comprueba que el catálogo puede consultar la API. Si el catálogo no tiene productos, comprueba que la interfaz muestra el estado vacío.
 
-## Inicio de sesión
+## Documentación y seguimiento
 
-La interfaz ofrece `/login`. El backend dispone de `POST /api/auth/login`, `GET /api/auth/me` y `POST /api/auth/logout`. La sesión se mantiene en una cookie `HttpOnly` y el token se invalida en el servidor al cerrar sesión. Se requiere una cuenta existente en `usuarios` cuya contraseña esté cifrada con bcrypt; no hay registro ni usuario administrativo predeterminado. La configuración y los detalles están en [backend/docs/autenticacion.md](backend/docs/autenticacion.md).
+- [Wiki de EcomPacific](https://github.com/brayanrodallega/EcomPacific/wiki): visión, requerimientos, arquitectura, modelo de datos y cronograma de liberación.
+- [GitHub Issues](https://github.com/brayanrodallega/EcomPacific/issues): historias de usuario, criterios de aceptación y tareas.
+- [GitHub Projects](https://github.com/brayanrodallega/EcomPacific/projects): seguimiento del Product Backlog y los sprints.
+- [Pull requests](https://github.com/brayanrodallega/EcomPacific/pulls): revisión e integración de cambios.
 
-## Estructura
-
-```text
-backend/                    API NestJS, migraciones, datos de demostración
-frontend/frontend-app/      Aplicación web React
-database/                   Diagramas y script SQL de referencia
-```
-
-Las migraciones de Sequelize son la fuente de esquema para el flujo de desarrollo documentado. `DatabaseModule` tiene sincronización automática fuera de producción; no uses esa sincronización como mecanismo de cambios de esquema en producción.
-
-## API y documentación
-
-Con el backend iniciado, Swagger está disponible en `http://localhost:3000/docs`. Los endpoints implementados son:
-
-| Método | Ruta | Acceso |
-|---|---|---|
-| `GET` | `/api/productos` | Público |
-| `GET` | `/api/productos/:id` | Público |
-| `POST` | `/api/auth/login` | Público; establece la cookie de sesión |
-| `GET` | `/api/auth/me` | Requiere sesión |
-| `POST` | `/api/auth/logout` | Requiere sesión |
-
-Las respuestas exitosas usan `{ success, data, timestamp, path }`.
-
-Consulta [LICENSE](LICENSE) para las condiciones de uso.
+Consulta [LICENSE](LICENSE) para conocer las condiciones de uso del repositorio.

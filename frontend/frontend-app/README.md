@@ -1,31 +1,75 @@
-# EcomPacific Web
+# React + TypeScript + Vite
 
-Aplicación de tienda desarrollada con React, TypeScript, Vite y React Router. Vite 8 requiere Node.js `^20.19.0` o `>=22.12.0`.
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-## Funciones disponibles
+Currently, two official plugins are available:
 
-- Catálogo y detalle de producto con contenido demostrativo local.
-- Inicio de sesión en `/login`, restauración de sesión desde la cookie del backend y cierre de sesión.
-- Ruta `/admin` protegida para roles `ADMIN` y `VENDEDOR`; presenta la sesión actual, pero todavía no tiene funciones de gestión.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-El catálogo todavía no consume la API de productos. La integración del carrito, pedidos, CRUD y panel administrativo está pendiente.
+## React Compiler
 
-## Desarrollo local
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-```powershell
-npm install
-npm run dev
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+
+```js
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+
+      // Remove tseslint.configs.recommended and replace with this
+      tseslint.configs.recommendedTypeChecked,
+      // Alternatively, use this for stricter rules
+      tseslint.configs.strictTypeChecked,
+      // Optionally, add this for stylistic rules
+      tseslint.configs.stylisticTypeChecked,
+
+      // Other configs...
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
+
 ```
 
-Vite dirige `/api` a `http://localhost:3000` por defecto. Puedes copiar `.env.example` como `.env.local` y configurar `VITE_API_PROXY_TARGET` para otro destino. Si necesitas conectar directamente a otra URL de API, define `VITE_API_URL` con la URL base completa, incluido el prefijo `/api`.
+You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
 
-El backend y una cuenta existente son necesarios para iniciar sesión. Las instrucciones de sesión están en [../../backend/docs/autenticacion.md](../../backend/docs/autenticacion.md).
+```js
+// eslint.config.js
+import reactX from 'eslint-plugin-react-x'
+import reactDom from 'eslint-plugin-react-dom'
 
-## Scripts
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+      // Enable lint rules for React
+      reactX.configs['recommended-typescript'],
+      // Enable lint rules for React DOM
+      reactDom.configs.recommended,
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
 
-| Comando | Función |
-|---|---|
-| `npm run dev` | Servidor local de Vite |
-| `npm run build` | Verificación de TypeScript y compilación web |
-| `npm run preview` | Vista local de la compilación |
-| `npm run lint` | ESLint |
+```

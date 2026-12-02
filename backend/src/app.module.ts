@@ -3,7 +3,6 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from '@modules/compartido/database.module';
 import { ProductosModule } from '@modules/productos/productos.module';
 import { LoggerMiddleware } from '@middlewares/logger.middleware';
-import { AuthModule } from '@modules/autenticacion/auth.module';
 
 @Module({
   imports: [
@@ -12,7 +11,6 @@ import { AuthModule } from '@modules/autenticacion/auth.module';
     }),
     DatabaseModule,
     ProductosModule,
-    AuthModule,
   ],
 })
 export class AppModule {
