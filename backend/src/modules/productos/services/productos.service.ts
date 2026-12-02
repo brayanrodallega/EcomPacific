@@ -1,12 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ProductoRepository } from '../repositories/producto.repository';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
+import { CrearProductoDto } from '../dto/crear-producto.dto';
 
 @Injectable()
 export class ProductosService {
   constructor(
     private readonly repositorioProducto: ProductoRepository,
   ) {}
+
+  async crear(datos: CrearProductoDto): Promise<ProductoRespuestaDto> {
+    const producto = await this.repositorioProducto.crear(datos);
+    return ProductoRespuestaDto.desdeEntidad(producto);
+  }
 
   async obtenerTodos(): Promise<ProductoRespuestaDto[]> {
     const productos = await this.repositorioProducto.obtenerTodosActivos();

@@ -5,11 +5,12 @@ API REST desarrollada con NestJS, TypeScript, Sequelize y MySQL.
 ## Estado implementado
 
 - Catálogo público: `GET /api/productos` y `GET /api/productos/:id`.
+- Creación de productos: `POST /api/productos`, protegido para roles `ADMIN` y `VENDEDOR`; guarda producto e inventario inicial en una transacción.
 - Autenticación: `POST /api/auth/login`, `GET /api/auth/me` y `POST /api/auth/logout`.
 - Migraciones para `categorias`, `producto`, `inventario` y `usuarios`.
 - Seeder de productos ilustrativos; no crea cuentas de usuario.
 
-CRUD de usuarios, categorías y productos, así como carrito y órdenes, aún no están implementados.
+La edición/eliminación de productos, el CRUD de usuarios y categorías, el carrito y las órdenes aún no están implementados.
 
 ## Requisitos y configuración
 

@@ -1,17 +1,17 @@
 # EcomPacific
 
-EcomPacific es una tienda web en desarrollo. Actualmente incluye un catálogo de demostración en React, endpoints públicos de productos en NestJS y autenticación con sesión JWT para cuentas registradas. El carrito, los pedidos y la administración de productos todavía no están implementados.
+EcomPacific es una tienda web en desarrollo. Incluye un catálogo de demostración en React, endpoints públicos de productos en NestJS, autenticación con sesión JWT y creación administrativa de productos con inventario inicial. El carrito, los pedidos y la edición/eliminación de productos todavía no están implementados.
 
 ## Estado actual
 
 | Área | Estado |
 |---|---|
-| Frontend React, TypeScript y Vite | Catálogo y detalle de producto con datos ilustrativos; inicio de sesión; rutas privadas para cuentas administrativas. |
-| Backend NestJS y Sequelize | API de productos y endpoints de inicio, consulta y cierre de sesión. |
+| Frontend React, TypeScript y Vite | Catálogo y detalle de producto con datos ilustrativos; inicio de sesión; panel privado para crear productos. |
+| Backend NestJS y Sequelize | API pública de productos; creación protegida de producto e inventario; endpoints de autenticación. |
 | Base de datos MySQL | Migraciones para usuarios, categorías, productos e inventario; seeder de productos de demostración. |
-| Pendiente | Integrar el catálogo web con la API; CRUD de productos y categorías; carrito y pedidos; panel de administración funcional y registro de usuarios. |
+| Pendiente | Integrar el catálogo web con la API; edición/eliminación de productos; administración de categorías; carrito y pedidos; registro de usuarios. |
 
-La ruta `/admin` es una pantalla de sesión básica protegida por rol. Aún no contiene herramientas de administración. La interfaz de catálogo usa datos locales definidos en `frontend/frontend-app/src/services/productService.ts`; el backend sí ofrece `GET /api/productos` y `GET /api/productos/:id`.
+La ruta `/admin` está protegida para cuentas `ADMIN` y `VENDEDOR` e incluye un formulario para crear productos e inventario. La interfaz del catálogo todavía usa datos locales definidos en `frontend/frontend-app/src/services/productService.ts`.
 
 ## Requisitos
 
@@ -63,6 +63,7 @@ Con el backend iniciado, Swagger está disponible en `http://localhost:3000/docs
 |---|---|---|
 | `GET` | `/api/productos` | Público |
 | `GET` | `/api/productos/:id` | Público |
+| `POST` | `/api/productos` | `ADMIN` o `VENDEDOR` |
 | `POST` | `/api/auth/login` | Público; establece la cookie de sesión |
 | `GET` | `/api/auth/me` | Requiere sesión |
 | `POST` | `/api/auth/logout` | Requiere sesión |
