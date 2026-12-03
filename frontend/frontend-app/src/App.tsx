@@ -1,8 +1,11 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom'
 import { CatalogPage } from './pages/CatalogPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
+import { isDemo } from './services/api'
 import './App.css'
+import './hu-demo.css'
 
 export default function App() {
-  return <BrowserRouter><Routes><Route path="/" element={<CatalogPage/>}/><Route path="/productos/:id" element={<ProductDetailPage/>}/><Route path="*" element={<CatalogPage/>}/></Routes></BrowserRouter>
+  const Router = isDemo ? HashRouter : BrowserRouter
+  return <Router><Routes><Route path="/" element={<CatalogPage/>}/><Route path="/productos/:id" element={<ProductDetailPage/>}/><Route path="*" element={<CatalogPage/>}/></Routes></Router>
 }
