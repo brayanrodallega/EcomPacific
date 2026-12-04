@@ -38,6 +38,11 @@ export interface DatosActualizarInventario {
   stockMinimo?: number;
 }
 
+export type ResultadoActualizarExistencias =
+  | { estado: 'actualizado'; producto: Producto }
+  | { estado: 'producto-no-encontrado' }
+  | { estado: 'inventario-no-encontrado' };
+
 @Injectable()
 export class ProductoRepository {
   constructor(
@@ -159,6 +164,54 @@ export class ProductoRepository {
         include: [{ model: Inventario }, { model: Categoria }],
         transaction: transaccion,
       });
+    });
+  }
+
+  async actualizarExistencias(
+    id: number,
+    cantidadDisponible: number,
+  ): Promise<ResultadoActualizarExistencias> {
+    const conexion = this.modeloProducto.sequelize;
+
+    if (!conexion) {
+      throw new Error('No hay conexión con la base de datos');
+    }
+
+    return conexion.transaction(async (transaccion) => {
+      const producto = await this.modeloProducto.findByPk(id, {
+        transaction: transaccion,
+        lock: transaccion.LOCK.UPDATE,
+      });
+
+      if (!producto) {
+        return { estado: 'producto-no-encontrado' };
+      }
+
+      const inventario = await this.modeloInventario.findOne({
+        where: { idProducto: id },
+        order: [['id', 'ASC']],
+        transaction: transaccion,
+        lock: transaccion.LOCK.UPDATE,
+      });
+
+      if (!inventario) {
+        return { estado: 'inventario-no-encontrado' };
+      }
+
+      await inventario.update({ cantidadDisponible } as never, {
+        transaction: transaccion,
+      });
+
+      const actualizado = await this.modeloProducto.findByPk(id, {
+        include: [{ model: Inventario }, { model: Categoria }],
+        transaction: transaccion,
+      });
+
+      if (!actualizado) {
+        return { estado: 'producto-no-encontrado' };
+      }
+
+      return { estado: 'actualizado', producto: actualizado };
     });
   }
 

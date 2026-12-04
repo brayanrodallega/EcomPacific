@@ -21,6 +21,7 @@ import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.d
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
 import { ActualizarVisibilidadDto } from '../dto/actualizar-visibilidad.dto';
+import { ActualizarExistenciasDto } from '../dto/actualizar-existencias.dto';
 import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { Publico } from '@modules/autenticacion/decorators/publico.decorator';
 import { Roles } from '@modules/autenticacion/decorators/roles.decorator';
@@ -88,6 +89,32 @@ export class ProductosController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ProductoAdministrativoDto> {
     return this.servicioProductos.buscarDetalleAdministrativo(id);
+  }
+
+  @Roles(RolUsuario.ADMIN)
+  @Patch(':id/existencias')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Ajustar las existencias de un producto (solo administradores)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Existencias actualizadas correctamente',
+    type: ProductoAdministrativoDto,
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos' })
+  @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
+  @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
+  @ApiResponse({ status: 404, description: 'Producto no encontrado' })
+  @ApiResponse({
+    status: 409,
+    description: 'El producto no tiene un registro de inventario asociado',
+  })
+  async ajustarExistencias(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ActualizarExistenciasDto,
+  ): Promise<ProductoAdministrativoDto> {
+    return this.servicioProductos.ajustarExistencias(id, dto);
   }
 
   @Roles(RolUsuario.ADMIN)
