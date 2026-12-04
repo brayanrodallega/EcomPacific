@@ -20,6 +20,13 @@ export class ProductoRespuestaDto {
   precio: number;
 
   @ApiProperty({
+    example: 15,
+    description:
+      'Unidades disponibles en inventario (suma de todos los almacenes)',
+  })
+  cantidadDisponible: number;
+
+  @ApiProperty({
     example: true,
     description: 'Indica si el producto está disponible para compra (activo y existencias mayores a 0)',
   })
@@ -36,6 +43,7 @@ export class ProductoRespuestaDto {
       0,
     );
 
+    this.cantidadDisponible = existenciasTotales;
     this.disponible = Boolean(producto.activo) && existenciasTotales > 0;
   }
 
