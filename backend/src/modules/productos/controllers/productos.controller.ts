@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import {
@@ -18,6 +19,8 @@ import { ProductosService } from '../services/productos.service';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
+import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
+import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { Publico } from '@modules/autenticacion/decorators/publico.decorator';
 import { Roles } from '@modules/autenticacion/decorators/roles.decorator';
 import { RolUsuario } from '@modules/autenticacion/entities/usuario.entity';
@@ -63,6 +66,49 @@ export class ProductosController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ProductoDetalleRespuestaDto> {
     return this.servicioProductos.buscarPorId(id);
+  }
+
+  @Roles(RolUsuario.ADMIN)
+  @Get(':id/detalle')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Obtener el detalle administrativo de un producto (activo o inactivo)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Producto encontrado, incluso si está inactivo',
+    type: ProductoAdministrativoDto,
+  })
+  @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
+  @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
+  @ApiResponse({ status: 404, description: 'Producto no encontrado' })
+  async obtenerDetalleAdministrativo(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ProductoAdministrativoDto> {
+    return this.servicioProductos.buscarDetalleAdministrativo(id);
+  }
+
+  @Roles(RolUsuario.ADMIN)
+  @Patch(':id')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Actualizar parcialmente un producto (solo administradores)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Producto actualizado correctamente',
+    type: ProductoAdministrativoDto,
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos' })
+  @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
+  @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
+  @ApiResponse({ status: 404, description: 'Producto no encontrado' })
+  async actualizar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ActualizarProductoDto,
+  ): Promise<ProductoAdministrativoDto> {
+    return this.servicioProductos.actualizar(id, dto);
   }
 
   @Roles(RolUsuario.ADMIN)
