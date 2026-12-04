@@ -20,6 +20,7 @@ import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
+import { ActualizarVisibilidadDto } from '../dto/actualizar-visibilidad.dto';
 import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { Publico } from '@modules/autenticacion/decorators/publico.decorator';
 import { Roles } from '@modules/autenticacion/decorators/roles.decorator';
@@ -87,6 +88,29 @@ export class ProductosController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ProductoAdministrativoDto> {
     return this.servicioProductos.buscarDetalleAdministrativo(id);
+  }
+
+  @Roles(RolUsuario.ADMIN)
+  @Patch(':id/visibilidad')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Activar o desactivar la visibilidad de un producto (solo administradores)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Visibilidad actualizada correctamente',
+    type: ProductoAdministrativoDto,
+  })
+  @ApiResponse({ status: 400, description: 'Datos inválidos' })
+  @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
+  @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
+  @ApiResponse({ status: 404, description: 'Producto no encontrado' })
+  async cambiarVisibilidad(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ActualizarVisibilidadDto,
+  ): Promise<ProductoAdministrativoDto> {
+    return this.servicioProductos.cambiarVisibilidad(id, dto);
   }
 
   @Roles(RolUsuario.ADMIN)
