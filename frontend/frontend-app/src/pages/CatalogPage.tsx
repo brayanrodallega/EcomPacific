@@ -1,7 +1,8 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Header } from '../components/Header'
+import { isDemo } from '../services/api'
 import { getProducts } from '../services/productService'
 import type { Product } from '../types/product'
 
@@ -32,7 +33,7 @@ export function CatalogPage() {
 
   return <div className="dashboard-page">
     <Header search={search} onSearch={setSearch} variant="dashboard"/>
-    <main className="dashboard-main wrap">
+    <main className="dashboard-main wrap">{isDemo && <p className="hu-demo-tag">DEMOSTRACIÓN · datos simulados</p>}
       <section className="dashboard-hero"><div className="dashboard-kicker">TIENDA LOCAL&nbsp; / &nbsp;RECOGIDA EN TIENDA</div><h1>Productos del Pacífico</h1><p>Consulta precios y disponibilidad antes de hacer tu pedido.</p><span>Pago al recoger</span></section>
       <section className="dashboard-catalog" id="catalogo">
         <div className="dashboard-title"><h2>Catálogo de productos</h2>{!loading && !error && <p>{visibleProducts.length} productos · Precios en pesos colombianos</p>}</div>
@@ -41,7 +42,7 @@ export function CatalogPage() {
         {loading && <div className="dashboard-grid">{[1, 2, 3].map(item => <div className="dashboard-state" key={item}>Cargando productos…</div>)}</div>}
         {error && <div className="dashboard-state"><span>NO DISPONIBLE TEMPORALMENTE</span><h3>No pudimos cargar el catálogo</h3><p>Comprueba tu conexión e intenta nuevamente.</p><button className="dashboard-button" onClick={loadProducts}>Reintentar</button></div>}
         {!loading && !error && visibleProducts.length === 0 && <div className="dashboard-state"><span>0 PRODUCTOS</span><h3>Aún no hay productos publicados</h3><p>Vuelve más tarde para consultar el catálogo.</p></div>}
-        {!loading && !error && visibleProducts.length > 0 && <div className="product-grid dashboard-grid">{visibleProducts.map(product => <article className="product-card dashboard-card" key={product.id}><Link className="product-image" to={`/productos/${product.id}`} aria-label={`Ver ${product.name}`}><img src={product.image} alt={product.imageAlt} loading="lazy"/></Link><div className="product-info"><div className="product-meta"><span>{product.category}</span></div><div className="product-title-row"><h3>{product.name}</h3></div><div className="product-price">{money.format(product.price)}</div><span className={`dashboard-availability ${product.available ? '' : 'unavailable'}`}>{product.available ? 'Disponible' : 'Agotado'}</span></div></article>)}</div>}
+        {!loading && !error && visibleProducts.length > 0 && <div className="product-grid dashboard-grid">{visibleProducts.map(product => <article className="product-card dashboard-card" key={product.id}><Link className="product-image" to={`/productos/${product.id}`} aria-label={`Ver ${product.name}`}>{product.image ? <img src={product.image} alt={product.imageAlt} loading="lazy"/> : <span className="hu-image-empty">Sin imagen</span>}</Link><div className="product-info"><div className="product-meta"><span>{product.category}</span></div><div className="product-title-row"><h3>{product.name}</h3></div><div className="product-price">{money.format(product.price)}</div><span className={`dashboard-availability ${product.available ? '' : 'unavailable'}`}>{product.available ? 'Disponible' : 'Agotado'}</span></div></article>)}</div>}
       </section>
     </main>
     <footer className="dashboard-footer wrap"><span>EcomPacific&nbsp; / &nbsp;Catálogo público</span><a href="#catalogo">Índice del prototipo</a></footer>
