@@ -1,16 +1,38 @@
-﻿import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react'
-import { Header } from '../components/Header'
-import { getProducts } from '../services/productService'
 import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Header } from '../components/Header'
+import { isDemo } from '../services/api'
+import { getProduct } from '../services/productService'
 import type { Product } from '../types/product'
-
 const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
-export function ProductDetailPage() {
-  const { id } = useParams()
-  const [product, setProduct] = useState<Product>()
-  const [search, setSearch] = useState('')
-  useEffect(() => { getProducts().then(items => setProduct(items.find(item => item.id === id))) }, [id])
-  return <><Header search={search} onSearch={setSearch}/><main className="detail-page wrap"><Link className="back-link" to="/"><ArrowLeft size={16}/> Volver al catÃ¡logo</Link>{product ? <div className="detail-layout"><div className="detail-image"><img src={product.image} alt={product.imageAlt}/></div><div className="detail-copy"><div className="eyebrow">{product.category.toUpperCase()} Â· VISTA DE DEMOSTRACIÃ“N</div><h1>{product.name}</h1><p className="detail-price">{money.format(product.price)}</p><p className="detail-description">{product.description}</p><p className={`detail-availability ${product.available ? '' : 'is-unavailable'}`}><Check size={16}/>{product.available ? 'Disponible para consultar' : 'Actualmente agotado'}</p><Link className="primary-button" to="/">Ver más piezas <ArrowUpRight size={16}/></Link><p className="detail-disclaimer">Los artÃ­culos mostrados son ilustrativos. Precios y disponibilidad de demostraciÃ³n.</p></div></div> : <div className="empty-state"><h3>Producto no encontrado</h3><Link className="text-link" to="/">Volver al catÃ¡logo <ArrowUpRight size={15}/></Link></div>}</main><footer className="site-footer wrap"><span>ecompacific <span className="footer-dot">.</span></span><span>Un lugar para sentirte en casa.</span><span>Â© 2025 EcomPacific</span></footer></>
-}
+type Load = { id: string; product?: Product; failed?: boolean }
 
+export function ProductDetailPage() {
+  const { id = '' } = useParams()
+  const [load, setLoad] = useState<Load>()
+  const [attempt, retry] = useState(0)
+  const result = load?.id === id ? load : undefined
+  const product = result?.product
+  useEffect(() => {
+    const controller = new AbortController()
+    getProduct(id, controller.signal).then(product => {
+      if (!controller.signal.aborted) setLoad({ id, product })
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoad({ id, failed: true })
+    })
+    return () => controller.abort()
+  }, [id, attempt])
+  return <div className="hu-screen"><Header variant="dashboard" search="" onSearch={() => undefined}/>
+    <main className="hu-main wrap">
+      {product ? <>
+        <h1>{product.name}</h1><p className="hu-sub">Catálogo / {product.category} / {product.name}</p>
+        <section className="hu-card hu-detail">
+          <div className="hu-art">{product.image ? <img src={product.image} alt={product.imageAlt} /> : <span className="hu-image-empty">Sin imagen</span>}</div>
+          <div className="hu-details"><span className="hu-category">{product.category.toUpperCase()}</span><h2>{product.name}</h2><p className="hu-price">{money.format(product.price)} COP</p><span className={product.available ? 'hu-stock' : 'hu-stock hu-out'}>{product.available ? 'Disponible' : 'Agotado'}</span>
+          <p className="hu-description">{product.description}</p>
+          <button type="button" className="hu-button" disabled title={product.available ? 'El carrito pertenece a una historia posterior' : 'No hay existencias'}>Agregar al carrito</button>
+          <Link className="hu-button hu-secondary" to="/">Volver al catálogo</Link></div>
+        </section>
+      </> : <section className="hu-card hu-state">{!result ? <h1 role="status">Cargando producto…</h1> : result.failed ? <><h1>No pudimos cargar el producto</h1><button className="hu-button" onClick={() => { setLoad(undefined); retry(attempt + 1) }}>Reintentar</button></> : <h1>Producto no encontrado</h1>}<Link className="hu-button hu-secondary" to="/">Volver al catálogo</Link></section>}
+    </main><footer className="hu-footer wrap">EcomPacific {isDemo && '· Datos de demostración'}</footer></div>
+}
