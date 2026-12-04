@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ProductosService } from './productos.service';
 import { ProductoRepository } from '../repositories/producto.repository';
 import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
@@ -66,5 +66,50 @@ describe('ProductosService.cambiarVisibilidad', () => {
     await expect(
       servicio.cambiarVisibilidad(99, { activo: false }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('ProductosService.ajustarExistencias', () => {
+  it('actualiza las unidades y devuelve el detalle administrativo', async () => {
+    const producto = crearProducto(true);
+    producto.inventarios[0].cantidadDisponible = 0;
+    const actualizarExistencias = jest
+      .fn()
+      .mockResolvedValue({ estado: 'actualizado', producto });
+    const repositorio = { actualizarExistencias } as unknown as ProductoRepository;
+    const servicio = new ProductosService(repositorio);
+
+    const resultado = await servicio.ajustarExistencias(1, {
+      cantidadDisponible: 0,
+    });
+
+    expect(actualizarExistencias).toHaveBeenCalledWith(1, 0);
+    expect(resultado.cantidadDisponible).toBe(0);
+    expect(resultado.activo).toBe(true);
+    expect(resultado.precio).toBe(240000);
+  });
+
+  it('lanza NotFoundException cuando el producto no existe', async () => {
+    const actualizarExistencias = jest
+      .fn()
+      .mockResolvedValue({ estado: 'producto-no-encontrado' });
+    const repositorio = { actualizarExistencias } as unknown as ProductoRepository;
+    const servicio = new ProductosService(repositorio);
+
+    await expect(
+      servicio.ajustarExistencias(99, { cantidadDisponible: 5 }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lanza ConflictException cuando el producto no tiene inventario', async () => {
+    const actualizarExistencias = jest
+      .fn()
+      .mockResolvedValue({ estado: 'inventario-no-encontrado' });
+    const repositorio = { actualizarExistencias } as unknown as ProductoRepository;
+    const servicio = new ProductosService(repositorio);
+
+    await expect(
+      servicio.ajustarExistencias(1, { cantidadDisponible: 5 }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });

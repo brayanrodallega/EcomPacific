@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
 import { ActualizarVisibilidadDto } from '../dto/actualizar-visibilidad.dto';
+import { ActualizarExistenciasDto } from '../dto/actualizar-existencias.dto';
 
 @Injectable()
 export class ProductosService {
@@ -136,6 +138,29 @@ export class ProductosService {
     }
 
     return ProductoAdministrativoDto.desdeEntidad(producto);
+  }
+
+  async ajustarExistencias(
+    id: number,
+    dto: ActualizarExistenciasDto,
+  ): Promise<ProductoAdministrativoDto> {
+    const resultado =
+      await this.repositorioProducto.actualizarExistencias(
+        id,
+        dto.cantidadDisponible,
+      );
+
+    if (resultado.estado === 'producto-no-encontrado') {
+      throw new NotFoundException(`Producto con ID ${id} no encontrado`);
+    }
+
+    if (resultado.estado === 'inventario-no-encontrado') {
+      throw new ConflictException(
+        `El producto con ID ${id} no tiene un registro de inventario asociado`,
+      );
+    }
+
+    return ProductoAdministrativoDto.desdeEntidad(resultado.producto);
   }
 
   private construirDatosProducto(
