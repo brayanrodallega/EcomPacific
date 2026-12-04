@@ -2,6 +2,7 @@ import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom'
 import { CatalogPage } from './pages/CatalogPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
 import { LoginPage, AdminPage } from './pages/LoginPage'
+import { AdminProductsPage, NewProductPage } from './pages/AdminProductsPage'
 import { isDemo } from './services/api'
 import './App.css'
 import './hu-demo.css'
@@ -15,7 +16,10 @@ export default function App() {
         <Route path="/" element={<CatalogPage />} />
         <Route path="/productos/:id" element={<ProductDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin" element={<AdminPage />}>
+          <Route path="productos" element={<AdminProductsPage />} />
+          <Route path="productos/nuevo" element={<NewProductPage />} />
+        </Route>
         <Route path="*" element={<CatalogPage />} />
       </Routes>
     </Router>
