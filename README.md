@@ -28,6 +28,13 @@ El navegador consume la API REST por HTTP. Solo el backend se conecta a MySQL.
 
 ## Estructura del repositorio
 
+| Ruta | Qué contiene |
+| --- | --- |
+| [`frontend/frontend-app/`](frontend/frontend-app/) | Aplicación web y servicios que consumen la API. |
+| [`backend/`](backend/) | API REST, módulos de negocio y migraciones. |
+| [`database/`](database/) | Diagramas, modelo relacional y SQL del diseño inicial. |
+| [`docs/`](docs/) | Contratos, decisiones y evidencias técnicas de las historias. |
+
 ```text
 EcomPacific/
 ├── backend/                  # API REST y migraciones
@@ -41,7 +48,10 @@ EcomPacific/
 
 ### Frontend: organización por responsabilidades
 
-Las páginas coordinan los flujos de catálogo y administración, los componentes presentan la interfaz y los servicios concentran las peticiones HTTP. Los tipos describen los datos que intercambia la aplicación con el backend.
+- **Presentación (`pages/`, `components/` y estilos):** muestra el catálogo, el detalle, el acceso y la administración.
+- **Lógica de aplicación:** las páginas coordinan el estado y los flujos de uso. Por ahora esa lógica no se separa en una carpeta `application/`.
+- **Infraestructura (`services/`):** concentra las peticiones HTTP y la comunicación con la API.
+- **Tipos (`types/`):** describen los datos que intercambia el frontend con el backend.
 
 ```text
 frontend/frontend-app/
@@ -95,10 +105,15 @@ backend/
 
 El árbol muestra las carpetas que intervienen en los flujos descritos. Que existan carpetas de carrito o pedidos no significa que esos módulos estén activos. Los detalles técnicos se consultan en [`backend/README.md`](backend/README.md); para arrancar esta rama usa los pasos de esta guía.
 
-### Base de datos y documentos técnicos
+### Base de datos
 
-- [Diagrama entidad–relación](database/ModeloER.jpeg), [modelo relacional](database/modelorelacional.jpeg) y [SQL inicial](database/eccomercePacific.sql): referencias del diseño original. Para arrancar la aplicación usa [`backend/src/migrations/`](backend/src/migrations/), no el SQL de diseño.
-- [`docs/`](docs/): [validación del detalle](docs/HU-02-validacion-detalle.md), [autenticación administrativa](docs/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/HU-05-consulta-y-edicion-productos.md).
+En `database/` se conservan los tres entregables del diseño inicial:
+
+- [Diagrama entidad–relación](database/ModeloER.jpeg): entidades, relaciones y cardinalidades.
+- [Modelo relacional](database/modelorelacional.jpeg): tablas y relaciones mediante claves.
+- [Script SQL inicial](database/eccomercePacific.sql): definición de referencia del esquema en MySQL.
+
+La aplicación se instala con las [migraciones versionadas de Sequelize](backend/src/migrations/), que crean el esquema usado por el backend. No apliques también el SQL de diseño sobre esa misma base. MySQL Workbench es opcional si prefieres administrar la instancia desde una interfaz gráfica.
 
 ## Configuración del entorno
 
@@ -181,8 +196,10 @@ Si 5173 ya está ocupado y decides usar otro puerto, actualiza también `CORS_OR
 
 ## Documentación y seguimiento
 
-- [Wiki de EcomPacific](https://github.com/brayanrodallega/EcomPacific/wiki): visión, requisitos, cronograma y evidencias.
+- [Wiki de EcomPacific](https://github.com/brayanrodallega/EcomPacific/wiki): visión, requisitos, arquitectura, modelo de datos, cronograma y evidencias.
+- [Documentos técnicos](docs/): [validación del detalle](docs/HU-02-validacion-detalle.md), [autenticación administrativa](docs/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/HU-05-consulta-y-edicion-productos.md).
 - [Tablero de trabajo](https://github.com/users/brayanrodallega/projects/5/views/1): sprints y estado de historias y subtareas.
-- [Issues](https://github.com/brayanrodallega/EcomPacific/issues) y [pull requests](https://github.com/brayanrodallega/EcomPacific/pulls): criterios de aceptación y cambios integrados.
+- [GitHub Issues](https://github.com/brayanrodallega/EcomPacific/issues): historias, tareas y criterios de aceptación.
+- [Pull requests](https://github.com/brayanrodallega/EcomPacific/pulls): revisión e integración de cambios.
 
 Consulta [LICENSE](LICENSE) para conocer las condiciones de uso.
