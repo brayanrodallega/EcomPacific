@@ -21,6 +21,23 @@ export interface DatosNuevoInventario {
   stockMinimo: number;
 }
 
+export interface DatosActualizarProducto {
+  nombre?: string;
+  descripcion?: string | null;
+  precio?: number;
+  imagenUrl?: string;
+  marca?: string | null;
+  idCategoria?: number;
+  activo?: boolean;
+}
+
+export interface DatosActualizarInventario {
+  idAlmacen?: number;
+  ubicacionAlmacen?: string | null;
+  cantidadDisponible?: number;
+  stockMinimo?: number;
+}
+
 @Injectable()
 export class ProductoRepository {
   constructor(
@@ -111,6 +128,64 @@ export class ProductoRepository {
       }
 
       return creado;
+    });
+  }
+
+  async actualizarConInventario(
+    id: number,
+    datosProducto: DatosActualizarProducto,
+    datosInventario: DatosActualizarInventario,
+  ): Promise<Producto | null> {
+    const conexion = this.modeloProducto.sequelize;
+
+    if (!conexion) {
+      throw new Error('No hay conexión con la base de datos');
+    }
+
+    return conexion.transaction(async (transaccion) => {
+      const producto = await this.modeloProducto.findByPk(id, {
+        transaction: transaccion,
+      });
+
+      if (!producto) {
+        return null;
+      }
+
+      if (Object.keys(datosProducto).length > 0) {
+        await producto.update(datosProducto as never, {
+          transaction: transaccion,
+        });
+      }
+
+      if (Object.keys(datosInventario).length > 0) {
+        const inventario = await this.modeloInventario.findOne({
+          where: { idProducto: id },
+          order: [['id', 'ASC']],
+          transaction: transaccion,
+        });
+
+        if (inventario) {
+          await inventario.update(datosInventario as never, {
+            transaction: transaccion,
+          });
+        } else {
+          await this.modeloInventario.create(
+            {
+              idProducto: id,
+              idAlmacen: datosInventario.idAlmacen ?? 1,
+              ubicacionAlmacen: datosInventario.ubicacionAlmacen ?? null,
+              cantidadDisponible: datosInventario.cantidadDisponible ?? 0,
+              stockMinimo: datosInventario.stockMinimo ?? 0,
+            } as never,
+            { transaction: transaccion },
+          );
+        }
+      }
+
+      return this.modeloProducto.findByPk(id, {
+        include: [{ model: Inventario }, { model: Categoria }],
+        transaction: transaccion,
+      });
     });
   }
 }
