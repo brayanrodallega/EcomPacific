@@ -1,6 +1,8 @@
 # EcomPacific
 
-EcomPacific es una tienda en línea con un catálogo público y un panel de administración. Esta guía corresponde a la rama `sprint-3`.
+EcomPacific es una plataforma de comercio electrónico para que una tienda publique sus productos y gestione existencias y pedidos desde un solo lugar. El alcance previsto incluye catálogo público, carrito y pedidos como invitado con pago al recoger en tienda. La administración del catálogo se realiza desde un panel con acceso restringido.
+
+Esta guía corresponde a la rama `sprint-3`.
 
 ## Qué funciona en esta rama
 
@@ -14,14 +16,103 @@ EcomPacific es una tienda en línea con un catálogo público y un panel de admi
 
 El carrito y los pedidos todavía no forman parte del flujo disponible. Tampoco están implementadas como acciones independientes la activación o desactivación de productos existentes ni el ajuste de sus existencias. Crear un producto sí permite definir su estado y su stock inicial.
 
-## Estructura y arquitectura
+## Tecnologías y arquitectura
 
-- [`frontend/frontend-app/`](frontend/frontend-app/): React, TypeScript y Vite. Las pantallas están en `src/pages/`, los componentes en `src/components/` y las llamadas a la API en `src/services/`.
-- [`backend/`](backend/): API REST en NestJS con Sequelize. Los controladores reciben las solicitudes, los servicios aplican las reglas y los repositorios acceden a MySQL. Los módulos de productos y autenticación están en `src/modules/`.
-- [`database/`](database/): [diagrama entidad–relación](database/ModeloER.jpeg), [modelo relacional](database/modelorelacional.jpeg) y [SQL de referencia](database/eccomercePacific.sql). Para una instalación nueva se usan las migraciones de `backend/src/migrations/`, no ese SQL.
-- [`docs/`](docs/): contratos y notas técnicas de las historias. Para la edición, consulta el [contrato de HU-05](docs/HU-05-consulta-y-edicion-productos.md).
+| Componente | Tecnologías | Responsabilidad |
+| --- | --- | --- |
+| Frontend | React 19, TypeScript, Vite y React Router | Presentar el catálogo y el panel administrativo, gestionar la navegación y consumir la API REST. |
+| Backend | Node.js, NestJS 10, TypeScript, Sequelize 6, Passport/JWT y Swagger | Validar solicitudes, controlar el acceso administrativo y aplicar las reglas de productos e inventario. |
+| Base de datos | MySQL 8 y Sequelize CLI | Guardar categorías, productos, existencias y cuentas. Las migraciones mantienen el esquema de la aplicación. |
 
-El navegador consume la API HTTP. Solo el backend se conecta a la base de datos.
+El navegador consume la API REST por HTTP. Solo el backend se conecta a MySQL.
+
+## Estructura del repositorio
+
+```text
+EcomPacific/
+├── backend/                  # API REST y migraciones
+├── frontend/
+│   └── frontend-app/         # Aplicación web
+├── database/                 # Diagramas, modelo relacional y SQL de diseño
+├── docs/                     # Contratos y evidencias técnicas por historia
+├── README.md                 # Guía general del repositorio
+└── LICENSE
+```
+
+### Frontend: organización por responsabilidades
+
+Las páginas coordinan los flujos de catálogo y administración, los componentes presentan la interfaz y los servicios concentran las peticiones HTTP. Los tipos describen los datos que intercambia la aplicación con el backend.
+
+```text
+frontend/frontend-app/
+├── public/                   # Archivos públicos
+├── src/
+│   ├── assets/               # Recursos de la interfaz
+│   ├── components/           # Componentes reutilizables
+│   ├── pages/                # Catálogo, detalle, acceso y administración
+│   ├── services/             # Cliente HTTP y servicios de la API
+│   ├── types/                # Tipos TypeScript
+│   ├── App.tsx               # Rutas y estructura de la aplicación
+│   └── main.tsx              # Punto de entrada
+├── package.json
+└── vite.config.ts
+```
+
+El detalle del proyecto frontend está en [`frontend/frontend-app/README.md`](frontend/frontend-app/README.md).
+
+### Backend: arquitectura modular
+
+NestJS agrupa el código por funcionalidad. En `productos`, los controladores reciben las solicitudes, los DTO validan los datos de entrada, los servicios aplican las reglas de negocio y los repositorios acceden a MySQL con los modelos de Sequelize. El módulo de autenticación gestiona el acceso administrativo y la validación de tokens y roles.
+
+```text
+backend/
+├── src/
+│   ├── config/               # Configuración de la API y de MySQL
+│   ├── core/                 # Filtros, pipes, guards e interceptores
+│   ├── middlewares/          # Procesamiento transversal de solicitudes
+│   ├── modules/
+│   │   ├── productos/
+│   │   │   ├── controllers/
+│   │   │   ├── services/
+│   │   │   ├── repositories/
+│   │   │   ├── entities/
+│   │   │   ├── dto/
+│   │   │   └── productos.module.ts
+│   │   ├── autenticacion/    # Login administrativo, JWT y roles
+│   │   ├── categorias/       # Modelo de categorías
+│   │   ├── inventario/       # Modelo de existencias
+│   │   └── compartido/       # Conexión de Sequelize
+│   ├── migrations/           # Evolución del esquema
+│   ├── seeders/              # Datos locales de prueba
+│   ├── app.module.ts
+│   └── main.ts
+├── test/
+├── .env.example              # Plantilla de entorno del backend
+├── .sequelizerc               # Rutas de Sequelize CLI
+├── package.json
+└── tsconfig.json
+```
+
+El árbol muestra las carpetas que intervienen en los flujos descritos. Que existan carpetas de carrito o pedidos no significa que esos módulos estén activos. Los detalles técnicos se consultan en [`backend/README.md`](backend/README.md); para arrancar esta rama usa los pasos de esta guía.
+
+### Base de datos y documentos técnicos
+
+- [Diagrama entidad–relación](database/ModeloER.jpeg), [modelo relacional](database/modelorelacional.jpeg) y [SQL inicial](database/eccomercePacific.sql): referencias del diseño original. Para arrancar la aplicación usa [`backend/src/migrations/`](backend/src/migrations/), no el SQL de diseño.
+- [`docs/`](docs/): [validación del detalle](docs/HU-02-validacion-detalle.md), [autenticación administrativa](docs/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/HU-05-consulta-y-edicion-productos.md).
+
+## Configuración del entorno
+
+El backend mantiene una [plantilla `.env.example`](backend/.env.example) en el repositorio. Cópiala como `backend/.env` y ajusta tus valores locales. Para el frontend, crea `frontend/frontend-app/.env.local`. No publiques los archivos locales con credenciales: las variables `VITE_*` son visibles en el navegador.
+
+| Archivo | Variables | Configuración local |
+| --- | --- | --- |
+| `backend/.env` | `NODE_ENV`, `PORT`, `API_PREFIX` | `development`, `3000`, `api`. |
+| `backend/.env` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `localhost`, `3306`, `ecompacific` y las credenciales de tu cuenta local. |
+| `backend/.env` | `JWT_SECRET`, `JWT_REFRESH_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Dos secretos distintos y los tiempos de vigencia de los tokens; la plantilla propone `15m` y `7d`. |
+| `backend/.env` | `FRONTEND_URL`, `CORS_ORIGIN` | `http://localhost:5173` para ejecutar con Vite. |
+| `backend/.env` | `BCRYPT_ROUNDS`, `SWAGGER_ENABLED`, `SWAGGER_PATH` | `10`, `true` y `docs` en la plantilla. |
+| `frontend/frontend-app/.env.local` | `VITE_API_BASE_URL` | `http://localhost:3000/api` para consultar la API real. |
+| `frontend/frontend-app/.env.local` | `VITE_ECO_MODE` | Déjala sin definir para usar la API real; `mock` activa los datos de demostración. |
 
 ## Ejecutar en local
 
