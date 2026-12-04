@@ -13,6 +13,7 @@ import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.d
 import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
+import { ActualizarVisibilidadDto } from '../dto/actualizar-visibilidad.dto';
 
 @Injectable()
 export class ProductosService {
@@ -112,6 +113,22 @@ export class ProductosService {
       id,
       this.construirDatosProducto(dto),
       this.construirDatosInventario(dto),
+    );
+
+    if (!producto) {
+      throw new NotFoundException(`Producto con ID ${id} no encontrado`);
+    }
+
+    return ProductoAdministrativoDto.desdeEntidad(producto);
+  }
+
+  async cambiarVisibilidad(
+    id: number,
+    dto: ActualizarVisibilidadDto,
+  ): Promise<ProductoAdministrativoDto> {
+    const producto = await this.repositorioProducto.actualizarVisibilidad(
+      id,
+      dto.activo,
     );
 
     if (!producto) {

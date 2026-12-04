@@ -131,6 +131,37 @@ export class ProductoRepository {
     });
   }
 
+  async actualizarVisibilidad(
+    id: number,
+    activo: boolean,
+  ): Promise<Producto | null> {
+    const conexion = this.modeloProducto.sequelize;
+
+    if (!conexion) {
+      throw new Error('No hay conexión con la base de datos');
+    }
+
+    return conexion.transaction(async (transaccion) => {
+      const producto = await this.modeloProducto.findByPk(id, {
+        transaction: transaccion,
+        lock: transaccion.LOCK.UPDATE,
+      });
+
+      if (!producto) {
+        return null;
+      }
+
+      await producto.update({ activo } as never, {
+        transaction: transaccion,
+      });
+
+      return this.modeloProducto.findByPk(id, {
+        include: [{ model: Inventario }, { model: Categoria }],
+        transaction: transaccion,
+      });
+    });
+  }
+
   async actualizarConInventario(
     id: number,
     datosProducto: DatosActualizarProducto,
