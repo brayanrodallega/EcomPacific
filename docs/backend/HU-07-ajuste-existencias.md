@@ -33,7 +33,11 @@ Ejemplo:
 }
 ```
 
-Se aceptan cadenas numéricas (`"12"`), que se convierten antes de validar. El
+Se aceptan cadenas numéricas (`"12"`), que se convierten antes de validar. Los
+valores que no representan un número se rechazan con `400` **antes** de
+convertirlos: cadena vacía (`""`), cadena con solo espacios (`"   "`), `false` y
+`true`. Solo el `0` explícito (número `0` o cadena `"0"`) se interpreta como
+cero; nunca se acepta un valor vacío o booleano como si fuera `0` o `1`. El
 `ValidationPipe` global usa `forbidNonWhitelisted`, así que un campo extra como
 `precio` se rechaza con `400`. De esta forma el endpoint no puede modificar los
 datos comerciales.
@@ -66,7 +70,7 @@ PASS src/modules/productos/dto/actualizar-existencias.dto.spec.ts
 PASS src/modules/productos/dto/actualizar-visibilidad.dto.spec.ts
 
 Test Suites: 3 passed, 3 total
-Tests:       16 passed, 16 total
+Tests:       21 passed, 21 total
 ```
 
 Para HU-07 se cubren:
@@ -74,8 +78,11 @@ Para HU-07 se cubren:
 - Actualización correcta y respuesta con el nuevo stock.
 - `404` cuando el producto no existe.
 - `409` cuando el producto no tiene inventario asociado.
-- DTO: acepta `0`, enteros positivos y cadenas numéricas.
+- DTO: acepta `0`, enteros positivos, cadenas numéricas (`"12"`) y la cadena
+  `"0"`.
 - DTO: rechaza negativos, decimales, valores no numéricos y campo ausente.
+- DTO: rechaza `""`, `"   "`, `false` y `true` sin convertirlos a `0` o `1`, y
+  verifica que el valor original no se transforme.
 
 ## Pruebas manuales contra la API
 
@@ -99,6 +106,10 @@ Servidor con `npm run build` y `PORT=3002 node dist/src/main`. Base de datos
 | 13 | Reponer a 15 | `200` con stock 15 y `disponible: true` | `200` ✅ |
 | 14 | Detalle público repuesto | `200` con `disponible: true` | `200`, `true` ✅ |
 | 15 | Datos comerciales intactos | Nombre, precio y visibilidad iguales | Sin cambios ✅ |
+| 16 | `cantidadDisponible: ""` | `400` sin cambiar el stock | `400`, stock 15 ✅ |
+| 17 | `cantidadDisponible: "   "` | `400` sin cambiar el stock | `400`, stock 15 ✅ |
+| 18 | `cantidadDisponible: false` | `400` sin cambiar el stock | `400`, stock 15 ✅ |
+| 19 | `cantidadDisponible: true` | `400` sin cambiar el stock | `400`, stock 15 ✅ |
 
 ### 1. Sin token
 
@@ -141,6 +152,22 @@ Servidor con `npm run build` y `PORT=3002 node dist/src/main`. Base de datos
   "statusCode": 400
 }
 ```
+
+`cantidadDisponible: ""`, `"   "`, `false` o `true` (valores que antes se
+convertían a `0` o `1`):
+
+```json
+{
+  "message": [
+    "Las existencias no pueden ser negativas",
+    "Las existencias deben ser un número entero"
+  ],
+  "error": "Bad Request",
+  "statusCode": 400
+}
+```
+
+El valor original no se transforma, así que el inventario queda intacto.
 
 Campo extra `precio`:
 
@@ -206,6 +233,8 @@ La HU-07 cumple lo pedido:
 
 - Solo un administrador autenticado puede ajustar existencias.
 - Se guarda un entero mayor o igual que cero.
+- Los valores vacíos, con solo espacios o booleanos se rechazan con `400` en
+  lugar de convertirse silenciosamente a `0` o `1`.
 - La escritura es atómica y detecta el caso incompatible de producto sin
   inventario (`409`).
 - Un error no altera el inventario.

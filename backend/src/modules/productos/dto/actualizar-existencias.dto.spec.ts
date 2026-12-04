@@ -28,6 +28,59 @@ describe('ActualizarExistenciasDto', () => {
     expect(dto.cantidadDisponible).toBe(12);
   });
 
+  it('acepta la cadena "0"', async () => {
+    const dto = plainToInstance(ActualizarExistenciasDto, {
+      cantidadDisponible: '0',
+    });
+
+    await expect(validate(dto)).resolves.toHaveLength(0);
+    expect(dto.cantidadDisponible).toBe(0);
+  });
+
+  it('rechaza la cadena vacía sin convertirla a 0', async () => {
+    const dto = plainToInstance(ActualizarExistenciasDto, {
+      cantidadDisponible: '',
+    });
+
+    const errores = await validate(dto);
+
+    expect(errores.length).toBeGreaterThan(0);
+    expect(dto.cantidadDisponible).toBe('');
+  });
+
+  it('rechaza una cadena con solo espacios sin convertirla a 0', async () => {
+    const dto = plainToInstance(ActualizarExistenciasDto, {
+      cantidadDisponible: '   ',
+    });
+
+    const errores = await validate(dto);
+
+    expect(errores.length).toBeGreaterThan(0);
+    expect(dto.cantidadDisponible).toBe('   ');
+  });
+
+  it('rechaza el booleano false sin convertirlo a 0', async () => {
+    const dto = plainToInstance(ActualizarExistenciasDto, {
+      cantidadDisponible: false,
+    });
+
+    const errores = await validate(dto);
+
+    expect(errores.length).toBeGreaterThan(0);
+    expect(dto.cantidadDisponible).toBe(false);
+  });
+
+  it('rechaza el booleano true sin convertirlo a 1', async () => {
+    const dto = plainToInstance(ActualizarExistenciasDto, {
+      cantidadDisponible: true,
+    });
+
+    const errores = await validate(dto);
+
+    expect(errores.length).toBeGreaterThan(0);
+    expect(dto.cantidadDisponible).toBe(true);
+  });
+
   it('rechaza existencias negativas', async () => {
     const dto = plainToInstance(ActualizarExistenciasDto, {
       cantidadDisponible: -1,
