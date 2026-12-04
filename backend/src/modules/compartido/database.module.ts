@@ -15,6 +15,17 @@ import { SequelizeModule } from '@nestjs/sequelize';
         username: configService.get('DB_USER', 'root'),
         password: configService.get('DB_PASSWORD', ''),
         database: configService.get('DB_NAME', 'ecompacific'),
+        dialectOptions: process.env.DB_SSL_CA_BASE64
+          ? {
+              ssl: {
+                ca: Buffer.from(process.env.DB_SSL_CA_BASE64, 'base64').toString(
+                  'utf8',
+                ),
+                rejectUnauthorized: true,
+                minVersion: 'TLSv1.2',
+              },
+            }
+          : undefined,
         autoLoadModels: true,
         synchronize: process.env.NODE_ENV !== 'production',
         logging: process.env.NODE_ENV === 'development' ? console.log : false,
