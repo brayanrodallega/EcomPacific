@@ -60,6 +60,7 @@ function fromProduct(product: AdminProductDetail): ProductFormValues {
     precio: String(product.precio),
     imagenUrl: product.imagenUrl ?? '',
     idCategoria: String(product.idCategoria ?? ''),
+    stock: String(product.cantidadDisponible),
     activo: product.activo,
   }
 }
@@ -176,8 +177,9 @@ function ProductForm({ initial, productId }: { initial: ProductFormValues; produ
     if ((!editing || changed('precio')) && (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(form.precio.trim()) || !Number.isFinite(precio) || precio <= 0)) {
       setError('El precio debe ser mayor que cero y tener hasta dos decimales.'); return
     }
-    if (!editing && (!form.stock || !Number.isInteger(cantidadDisponible) || cantidadDisponible < 0)) {
-      setError('Las existencias deben ser un número entero no negativo.'); return
+    if ((!editing || changed('stock')) && (!/^\d+$/.test(form.stock.trim()) ||
+      !Number.isSafeInteger(cantidadDisponible) || cantidadDisponible > 2147483647)) {
+      setError('Las existencias deben ser un número entero entre 0 y 2147483647.'); return
     }
 
     const changes: ProductChanges = {}
@@ -188,6 +190,7 @@ function ProductForm({ initial, productId }: { initial: ProductFormValues; produ
       if (changed('imagenUrl')) changes.imagenUrl = imagenUrl
       if (changed('precio')) changes.precio = precio
       if (changed('idCategoria')) changes.idCategoria = idCategoria
+      if (cantidadDisponible !== Number(initial.stock)) changes.cantidadDisponible = cantidadDisponible
       if (form.activo !== initial.activo) changes.activo = form.activo
       if (!Object.keys(changes).length) { setError('No hay cambios para guardar.'); return }
       if (changes.activo !== undefined) {
@@ -235,9 +238,9 @@ function ProductForm({ initial, productId }: { initial: ProductFormValues; produ
       <label className="admin-product-wide">Descripción<textarea required={!editing} rows={3} value={form.descripcion} onChange={event => update('descripcion', event.target.value)}/></label>
       <label className="admin-product-wide">URL de imagen<input required={!editing} type="url" maxLength={500} value={form.imagenUrl} onChange={event => update('imagenUrl', event.target.value)}/></label>
       <label>Precio (COP)<input required type="number" min="0.01" step="0.01" value={form.precio} onChange={event => update('precio', event.target.value)}/></label>
-      {editing
-        ? <label>Marca<input maxLength={100} value={form.marca} onChange={event => update('marca', event.target.value)}/></label>
-        : <label>Existencias<input required type="number" min="0" step="1" value={form.stock} onChange={event => update('stock', event.target.value)}/></label>}
+      {editing && <label>Marca<input maxLength={100} value={form.marca} onChange={event => update('marca', event.target.value)}/></label>}
+      <label>Existencias<input required type="number" min="0" max="2147483647" step="1"
+        value={form.stock} disabled={submitting} onChange={event => update('stock', event.target.value)}/></label>
       <label>Visibilidad<select value={form.activo ? 'activo' : 'inactivo'} disabled={submitting}
         onChange={event => setForm(current => ({ ...current, activo: event.target.value === 'activo' }))}>
         <option value="activo">Activo</option>
