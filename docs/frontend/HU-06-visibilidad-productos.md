@@ -1,29 +1,31 @@
 # HU-06. Visibilidad desde el panel
 
 Tarea #102 de la HU-06 (#24). En Administración, Productos, Editar, el
-selector Visibilidad muestra el estado que devuelve el detalle administrativo.
-Guardar visibilidad pide confirmación y envía solo `{ activo: boolean }` al
-endpoint `PATCH /api/productos/:id/visibilidad`. El botón de edición de datos
-generales sigue separado. En caso de error no se muestra el cambio como
-guardado y el selector vuelve al último valor confirmado.
+selector Visibilidad muestra el estado del detalle administrativo y está
+debajo de Marca en el mismo formulario. Guardar cambios envía un único
+`PATCH /api/productos/:id` con los campos modificados. Solo pide confirmación
+si se cambia la visibilidad. Si el guardado falla, muestra el error y mantiene
+el formulario abierto para corregir o reintentar, sin mostrar éxito.
 
-## Pruebas realizadas
+## Evidencia
 
-- `npm run build` y ESLint de los archivos TypeScript modificados pasaron.
-- Prueba en Chromium sobre el build local, con API simulada: cargar estado
-  inicial, cancelar sin solicitud, rechazar un guardado y recuperar el valor
-  anterior, y desactivar/reactivar verificando el listado y el catálogo.
-- Se comprobó que la solicitud incluye solo `activo`, sin tocar precio ni
-  existencias. El lint global sigue señalando un error previo en
-  `CatalogPage.tsx`; ese archivo no cambió.
+- El 6 de diciembre se verificó en Railway la primera versión (PR #125):
+  la laptop de demo desapareció del catálogo al desactivarla y reapareció
+  al activarla de nuevo. El producto quedó activo.
+- Para el guardado unificado pasaron `npm run build` y ESLint de los archivos
+  TypeScript modificados. El lint general tenía un error previo en
+  `CatalogPage.tsx`.
+- En Chromium con API simulada se verificó: botón único, posición del
+  selector, formulario sin cambios, cancelación, error sin guardar, envío
+  de Marca y Visibilidad juntos, reactivación, guardado de solo precio, y
+  reflejo del cambio en el panel y catálogo. No se hicieron escrituras en
+  Railway con la versión unificada.
 
-## Comprobación en entorno de pruebas
+## Comprobación de la versión unificada en entorno de pruebas
 
-1. Elige un producto de prueba activo y localízalo en el catálogo público.
-2. En el panel, edítalo, escoge Inactivo y confirma Guardar visibilidad.
-3. Vuelve a Productos: la fila debe decir Inactivo. Actualiza el catálogo
-   público: el producto no debe aparecer.
-4. Vuelve a editarlo, selecciona Activo y confirma. Comprueba que el listado
-   dice Activo y que el producto reaparece en el catálogo.
-5. Conserva una captura del panel y del catálogo para cada estado.
-   No se ejecutaron escrituras en Railway durante esta revisión.
+1. En Productos, edita un producto de demo activo. Escoge Inactivo y confirma
+   Guardar cambios.
+2. Comprueba que el listado diga Inactivo y que el producto no salga en el
+   catálogo público. Reactívalo con el mismo botón y verifica que reaparezca.
+3. Guarda otro campo sin cambiar Visibilidad y confirma que el estado se
+   conserva y no aparece el diálogo de visibilidad.
