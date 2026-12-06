@@ -8,5 +8,3 @@
 .admin-product-wide{grid-column:1/-1}
 .admin-product-error{background:#f9e6e3;color:#802b25;padding:10px 12px;border-radius:8px}
 @media(max-width:700px){.admin-product-form{grid-template-columns:minmax(0,1fr)}}
-.admin-visibility-form{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #e0e7dc;align-items:end}
-.admin-visibility-form button{justify-self:start}

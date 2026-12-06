@@ -15,7 +15,7 @@ export type AdminProductDetail = AdminProduct & {
   imagenUrl: string | null
   idCategoria: number | null
 }
-export type ProductChanges = Partial<Pick<NewProduct, 'nombre' | 'descripcion' | 'idCategoria' | 'imagenUrl' | 'precio'> & { marca: string }>
+export type ProductChanges = Partial<Pick<NewProduct, 'nombre' | 'descripcion' | 'idCategoria' | 'imagenUrl' | 'precio' | 'activo'> & { marca: string }>
 type CreatedProduct = Pick<AdminProduct, 'id' | 'nombre' | 'precio'>
 
 const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
@@ -67,14 +67,6 @@ export function updateProduct(token: string, id: number, changes: ProductChanges
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
-  })
-}
-
-export function updateProductVisibility(token: string, id: number, activo: boolean) {
-  return request<AdminProductDetail>('/productos/' + id + '/visibilidad', token, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ activo }),
   })
 }
 

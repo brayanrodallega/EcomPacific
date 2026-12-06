@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { readSession } from '../services/authService'
-import { createProduct, getAdminProduct, isImageUrl, listAdminProducts, listCategories, ProductApiError, updateProduct, updateProductVisibility } from '../services/adminProductService'
+import { createProduct, getAdminProduct, isImageUrl, listAdminProducts, listCategories, ProductApiError, updateProduct } from '../services/adminProductService'
 import type { AdminProduct, AdminProductDetail, Category, ProductChanges } from '../services/adminProductService'
 import './AdminProductsPage.css'
 
@@ -37,7 +37,7 @@ export function AdminProductsPage() {
       <h2>Productos</h2><Link className="hu-button" to={listPath + '/nuevo'}>Nuevo producto</Link>
     </div>
     {created && <p role="status">Producto creado: {created.nombre}.</p>}
-    {updated && <p role="status">Producto actualizado: {updated.nombre}.</p>}
+    {updated && <p role="status">Producto actualizado: {updated.nombre}. Visibilidad: {updated.activo ? 'Activo' : 'Inactivo'}.</p>}
     {error && <p role="alert">{error} <button type="button" onClick={() => { setError(''); retry(value => value + 1) }}>Reintentar</button></p>}
     {!error && products === null && <p role="status">Cargando productos…</p>}
     {products && displayed.length === 0 && <p>No hay productos registrados.</p>}
@@ -60,6 +60,7 @@ function fromProduct(product: AdminProductDetail): ProductFormValues {
     precio: String(product.precio),
     imagenUrl: product.imagenUrl ?? '',
     idCategoria: String(product.idCategoria ?? ''),
+    activo: product.activo,
   }
 }
 
@@ -119,70 +120,10 @@ function EditProductLoader({ id }: { id: number }) {
     <p role="status">Cargando producto…</p>
   </section>
 
-  return <ProductForm initial={fromProduct(product)} productId={id}
-    visibility={<ProductVisibilityForm product={product} />} />
+  return <ProductForm initial={fromProduct(product)} productId={id} />
 }
 
-function ProductVisibilityForm({ product }: { product: AdminProductDetail }) {
-  const [saved, setSaved] = useState(product.activo)
-  const [selected, setSelected] = useState(product.activo)
-  const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
-
-  async function saveVisibility(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (saving || selected === saved) return
-    const session = readSession()
-    if (!session) {
-      setSelected(saved)
-      setFeedback({ text: 'Vuelve a iniciar sesión para cambiar la visibilidad.', error: true })
-      return
-    }
-    const message = selected
-      ? '¿Activar este producto? Volverá a aparecer en el catálogo público.'
-      : '¿Desactivar este producto? Dejará de aparecer en el catálogo público.'
-    if (!window.confirm(message)) {
-      setSelected(saved)
-      return
-    }
-
-    setSaving(true)
-    setFeedback(null)
-    try {
-      const updated = await updateProductVisibility(session.accessToken, product.id, selected)
-      setSaved(updated.activo)
-      setSelected(updated.activo)
-      setFeedback({ text: updated.activo ? 'Producto activo.' : 'Producto inactivo.', error: false })
-    } catch (reason) {
-      setSelected(saved)
-      const text = reason instanceof ProductApiError && [401, 403].includes(reason.status)
-        ? 'No tienes una sesión administrativa válida. Vuelve a iniciar sesión.'
-        : 'No se pudo confirmar el cambio de visibilidad. Si el problema continúa, vuelve al listado y verifica el estado.'
-      setFeedback({ text, error: true })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return <form className="admin-product-form admin-visibility-form" onSubmit={saveVisibility}>
-    <label>Visibilidad<select value={selected ? 'activo' : 'inactivo'} disabled={saving}
-      onChange={event => { setSelected(event.target.value === 'activo'); setFeedback(null) }}>
-      <option value="activo">Activo</option>
-      <option value="inactivo">Inactivo</option>
-    </select></label>
-    <button className="hu-button" type="submit" disabled={saving || selected === saved}>
-      {saving ? 'Guardando visibilidad…' : 'Guardar visibilidad'}
-    </button>
-    {feedback && <p className={feedback.error ? 'admin-product-wide admin-product-error' : 'admin-product-wide'}
-      role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
-  </form>
-}
-
-function ProductForm({ initial, productId, visibility }: {
-  initial: ProductFormValues
-  productId?: number
-  visibility?: ReactNode
-}) {
+function ProductForm({ initial, productId }: { initial: ProductFormValues; productId?: number }) {
   const editing = productId !== undefined
   const navigate = useNavigate()
   const [form, setForm] = useState(initial)
@@ -247,7 +188,14 @@ function ProductForm({ initial, productId, visibility }: {
       if (changed('imagenUrl')) changes.imagenUrl = imagenUrl
       if (changed('precio')) changes.precio = precio
       if (changed('idCategoria')) changes.idCategoria = idCategoria
+      if (form.activo !== initial.activo) changes.activo = form.activo
       if (!Object.keys(changes).length) { setError('No hay cambios para guardar.'); return }
+      if (changes.activo !== undefined) {
+        const message = changes.activo
+          ? '¿Guardar los cambios y activar este producto? Volverá a aparecer en el catálogo público.'
+          : '¿Guardar los cambios y desactivar este producto? Dejará de aparecer en el catálogo público.'
+        if (!window.confirm(message)) return
+      }
     }
 
     setSubmitting(true)
@@ -275,7 +223,6 @@ function ProductForm({ initial, productId, visibility }: {
   return <section className="hu-card admin-products">
     <Link to={listPath}>← Productos</Link>
     <h2>{editing ? 'Editar producto' : 'Nuevo producto'}</h2>
-    {visibility}
     <form className="admin-product-form" onSubmit={submit} noValidate>
       <label>Nombre del producto<input required maxLength={150} value={form.nombre} onChange={event => update('nombre', event.target.value)}/></label>
       <label>Categoría<select required={!editing} value={form.idCategoria} disabled={!categories?.length} onChange={event => update('idCategoria', event.target.value)}>
@@ -288,10 +235,14 @@ function ProductForm({ initial, productId, visibility }: {
       <label className="admin-product-wide">Descripción<textarea required={!editing} rows={3} value={form.descripcion} onChange={event => update('descripcion', event.target.value)}/></label>
       <label className="admin-product-wide">URL de imagen<input required={!editing} type="url" maxLength={500} value={form.imagenUrl} onChange={event => update('imagenUrl', event.target.value)}/></label>
       <label>Precio (COP)<input required type="number" min="0.01" step="0.01" value={form.precio} onChange={event => update('precio', event.target.value)}/></label>
-      {editing ? <label>Marca<input maxLength={100} value={form.marca} onChange={event => update('marca', event.target.value)}/></label> : <>
-        <label>Existencias<input required type="number" min="0" step="1" value={form.stock} onChange={event => update('stock', event.target.value)}/></label>
-        <label>Visibilidad<select value={form.activo ? 'activo' : 'inactivo'} onChange={event => setForm(current => ({ ...current, activo: event.target.value === 'activo' }))}><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></label>
-      </>}
+      {editing
+        ? <label>Marca<input maxLength={100} value={form.marca} onChange={event => update('marca', event.target.value)}/></label>
+        : <label>Existencias<input required type="number" min="0" step="1" value={form.stock} onChange={event => update('stock', event.target.value)}/></label>}
+      <label>Visibilidad<select value={form.activo ? 'activo' : 'inactivo'} disabled={submitting}
+        onChange={event => setForm(current => ({ ...current, activo: event.target.value === 'activo' }))}>
+        <option value="activo">Activo</option>
+        <option value="inactivo">Inactivo</option>
+      </select></label>
       {error && <p className="admin-product-wide admin-product-error" role="alert">{error}</p>}
       <div className="hu-actions admin-product-wide">
         <button className="hu-button" type="submit" disabled={submitting || (!editing && !categories?.length)}>{submitting ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar producto'}</button>
