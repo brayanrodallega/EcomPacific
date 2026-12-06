@@ -54,10 +54,10 @@ disponibilidad para cada producto activo, sin la descripción ni la categoría.
 | Situación | Respuesta de la API | Qué debe hacer el carrito |
 |---|---|---|
 | Cambio de precio | Cada consulta devuelve el `precio` vigente; no hay historial ni versión del precio | Reconsultar antes de confirmar y comparar con el precio guardado. Si cambió, informar y pedir confirmación al comprador |
-| Stock insuficiente | `cantidadDisponible` refleja las unidades reales del momento | Si la cantidad del carrito supera `cantidadDisponible`, limitarla o avisar y pedir ajuste |
+| Stock insuficiente | `cantidadDisponible` refleja las unidades reales del momento | Si la cantidad del carrito supera `cantidadDisponible`, avisar y pedir al comprador que ajuste la cantidad antes de continuar, sin recortarla automáticamente |
 | Producto agotado | Sigue en el catálogo con `cantidadDisponible: 0` y `disponible: false` | No permitir agregar ni confirmar ese renglón; ofrecer quitarlo |
-| Producto inactivo | No aparece en el catálogo y su detalle responde `404` | Quitarlo del carrito e informar que ya no está disponible |
-| Producto eliminado o inexistente | El detalle responde `404` | Quitarlo del carrito e informar que ya no está disponible |
+| Producto inactivo | No aparece en el catálogo y su detalle responde `404` | Informar que ya no está disponible y ofrecer quitarlo |
+| Producto eliminado o inexistente | El detalle responde `404` | Informar que ya no está disponible y ofrecer quitarlo |
 
 Notas:
 
@@ -126,14 +126,14 @@ producto `2` para el caso inactivo.
    renglón.
 3. Comparar precio y disponibilidad con la instantánea:
    - Si el precio cambió, mostrar el valor nuevo y pedir confirmación.
-   - Si la cantidad supera `cantidadDisponible`, recortarla o pedir ajuste.
-   - Si el detalle responde `404`, quitar el renglón e informar.
+   - Si la cantidad supera `cantidadDisponible`, avisar y pedir ajuste, sin cambiarla automáticamente.
+   - Si el detalle responde `404`, avisar y ofrecer quitar el renglón.
 4. Reconsultar una vez más justo antes de confirmar el pedido.
 5. No descontar existencias localmente: el carrito es solo una vista previa.
 
 ## Conclusión
 
-La HU-09 cumple lo pedido sin cambios de código:
+La tarea de backend #118 se verifica sin cambios de código:
 
 - La API pública permite consultar por ID el precio y las existencias vigentes.
 - Se documentó el comportamiento ante cambio de precio, stock insuficiente,
