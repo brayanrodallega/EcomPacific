@@ -70,6 +70,14 @@ export function updateProduct(token: string, id: number, changes: ProductChanges
   })
 }
 
+export function updateProductVisibility(token: string, id: number, activo: boolean) {
+  return request<AdminProductDetail>('/productos/' + id + '/visibilidad', token, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ activo }),
+  })
+}
+
 export function isImageUrl(value: string) {
   try { return ['http:', 'https:'].includes(new URL(value).protocol) }
   catch { return false }
