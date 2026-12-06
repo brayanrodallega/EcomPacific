@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { readSession } from '../services/authService'
-import { createProduct, getAdminProduct, isImageUrl, listAdminProducts, listCategories, ProductApiError, updateProduct } from '../services/adminProductService'
+import { createProduct, getAdminProduct, isImageUrl, listAdminProducts, listCategories, ProductApiError, updateProduct, updateProductVisibility } from '../services/adminProductService'
 import type { AdminProduct, AdminProductDetail, Category, ProductChanges } from '../services/adminProductService'
 import './AdminProductsPage.css'
 
@@ -119,10 +119,70 @@ function EditProductLoader({ id }: { id: number }) {
     <p role="status">Cargando producto…</p>
   </section>
 
-  return <ProductForm initial={fromProduct(product)} productId={id} />
+  return <ProductForm initial={fromProduct(product)} productId={id}
+    visibility={<ProductVisibilityForm product={product} />} />
 }
 
-function ProductForm({ initial, productId }: { initial: ProductFormValues; productId?: number }) {
+function ProductVisibilityForm({ product }: { product: AdminProductDetail }) {
+  const [saved, setSaved] = useState(product.activo)
+  const [selected, setSelected] = useState(product.activo)
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
+
+  async function saveVisibility(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || selected === saved) return
+    const session = readSession()
+    if (!session) {
+      setSelected(saved)
+      setFeedback({ text: 'Vuelve a iniciar sesión para cambiar la visibilidad.', error: true })
+      return
+    }
+    const message = selected
+      ? '¿Activar este producto? Volverá a aparecer en el catálogo público.'
+      : '¿Desactivar este producto? Dejará de aparecer en el catálogo público.'
+    if (!window.confirm(message)) {
+      setSelected(saved)
+      return
+    }
+
+    setSaving(true)
+    setFeedback(null)
+    try {
+      const updated = await updateProductVisibility(session.accessToken, product.id, selected)
+      setSaved(updated.activo)
+      setSelected(updated.activo)
+      setFeedback({ text: updated.activo ? 'Producto activo.' : 'Producto inactivo.', error: false })
+    } catch (reason) {
+      setSelected(saved)
+      const text = reason instanceof ProductApiError && [401, 403].includes(reason.status)
+        ? 'No tienes una sesión administrativa válida. Vuelve a iniciar sesión.'
+        : 'No se pudo confirmar el cambio de visibilidad. Si el problema continúa, vuelve al listado y verifica el estado.'
+      setFeedback({ text, error: true })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <form className="admin-product-form admin-visibility-form" onSubmit={saveVisibility}>
+    <label>Visibilidad<select value={selected ? 'activo' : 'inactivo'} disabled={saving}
+      onChange={event => { setSelected(event.target.value === 'activo'); setFeedback(null) }}>
+      <option value="activo">Activo</option>
+      <option value="inactivo">Inactivo</option>
+    </select></label>
+    <button className="hu-button" type="submit" disabled={saving || selected === saved}>
+      {saving ? 'Guardando visibilidad…' : 'Guardar visibilidad'}
+    </button>
+    {feedback && <p className={feedback.error ? 'admin-product-wide admin-product-error' : 'admin-product-wide'}
+      role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
+  </form>
+}
+
+function ProductForm({ initial, productId, visibility }: {
+  initial: ProductFormValues
+  productId?: number
+  visibility?: ReactNode
+}) {
   const editing = productId !== undefined
   const navigate = useNavigate()
   const [form, setForm] = useState(initial)
@@ -215,6 +275,7 @@ function ProductForm({ initial, productId }: { initial: ProductFormValues; produ
   return <section className="hu-card admin-products">
     <Link to={listPath}>← Productos</Link>
     <h2>{editing ? 'Editar producto' : 'Nuevo producto'}</h2>
+    {visibility}
     <form className="admin-product-form" onSubmit={submit} noValidate>
       <label>Nombre del producto<input required maxLength={150} value={form.nombre} onChange={event => update('nombre', event.target.value)}/></label>
       <label>Categoría<select required={!editing} value={form.idCategoria} disabled={!categories?.length} onChange={event => update('idCategoria', event.target.value)}>
