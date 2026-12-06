@@ -1,4 +1,5 @@
 import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom'
+import { CartPage } from './pages/CartPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
 import { LoginPage, AdminPage } from './pages/LoginPage'
@@ -14,6 +15,7 @@ export default function App() {
     <Router>
       <Routes>
         <Route path="/" element={<CatalogPage />} />
+        <Route path="/carrito" element={<CartPage />} />
         <Route path="/productos/:id" element={<ProductDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin" element={<AdminPage />}>
