@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { AddToCartButton } from '../components/AddToCartButton'
 import { Header } from '../components/Header'
 import { isDemo } from '../services/api'
 import { getProduct } from '../services/productService'
@@ -30,7 +31,7 @@ export function ProductDetailPage() {
           <div className="hu-art">{product.image ? <img src={product.image} alt={product.imageAlt} /> : <span className="hu-image-empty">Sin imagen</span>}</div>
           <div className="hu-details"><span className="hu-category">{product.category.toUpperCase()}</span><h2>{product.name}</h2><p className="hu-price">{money.format(product.price)} COP</p><span className={product.available ? 'hu-stock' : 'hu-stock hu-out'}>{product.available ? 'Disponible' : 'Agotado'}</span>
           <p className="hu-description">{product.description}</p>
-          <button type="button" className="hu-button" disabled title={product.available ? 'El carrito pertenece a una historia posterior' : 'No hay existencias'}>Agregar al carrito</button>
+          <AddToCartButton key={product.id} product={product} className="hu-button"/>
           <Link className="hu-button hu-secondary" to="/">Volver al catálogo</Link></div>
         </section>
       </> : <section className="hu-card hu-state">{!result ? <h1 role="status">Cargando producto…</h1> : result.failed ? <><h1>No pudimos cargar el producto</h1><button className="hu-button" onClick={() => { setLoad(undefined); retry(attempt + 1) }}>Reintentar</button></> : <h1>Producto no encontrado</h1>}<Link className="hu-button hu-secondary" to="/">Volver al catálogo</Link></section>}
