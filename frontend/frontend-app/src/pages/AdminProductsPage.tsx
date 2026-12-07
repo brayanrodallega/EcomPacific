@@ -1,0 +1,256 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { readSession } from '../services/authService'
+import { createProduct, getAdminProduct, isImageUrl, listAdminProducts, listCategories, ProductApiError, updateProduct } from '../services/adminProductService'
+import type { AdminProduct, AdminProductDetail, Category, ProductChanges } from '../services/adminProductService'
+import './AdminProductsPage.css'
+
+const initialForm = { nombre: '', descripcion: '', marca: '', precio: '', imagenUrl: '', idCategoria: '', stock: '0', activo: true }
+const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' })
+const listPath = '/admin/productos'
+
+export function AdminProductsPage() {
+  const location = useLocation()
+  const notice = location.state as { created?: AdminProduct; updated?: AdminProduct } | null
+  const created = notice?.created
+  const updated = notice?.updated
+  const [products, setProducts] = useState<AdminProduct[] | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, retry] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const session = readSession()
+    if (session) listAdminProducts(session.accessToken)
+      .then(items => { if (active) setProducts(items) })
+      .catch(() => { if (active) setError('No se pudo cargar el listado administrativo.') })
+    return () => { active = false }
+  }, [attempt])
+
+  const rows = products ?? []
+  const saved = updated ?? created
+  const displayed = saved && !rows.some(product => product.id === saved.id) ? [saved, ...rows] : rows
+
+  return <section className="hu-card admin-products">
+    <div className="hu-actions admin-products-heading">
+      <h2>Productos</h2><Link className="hu-button" to={listPath + '/nuevo'}>Nuevo producto</Link>
+    </div>
+    {created && <p role="status">Producto creado: {created.nombre}.</p>}
+    {updated && <p role="status">Producto actualizado: {updated.nombre}. Visibilidad: {updated.activo ? 'Activo' : 'Inactivo'}.</p>}
+    {error && <p role="alert">{error} <button type="button" onClick={() => { setError(''); retry(value => value + 1) }}>Reintentar</button></p>}
+    {!error && products === null && <p role="status">Cargando productos…</p>}
+    {products && displayed.length === 0 && <p>No hay productos registrados.</p>}
+    {displayed.length > 0 && <table>
+      <thead><tr><th scope="col">Producto</th><th scope="col">Precio</th><th scope="col">Visibilidad</th><th scope="col">Acciones</th></tr></thead>
+      <tbody>{displayed.map(product => <tr key={product.id}><td>{product.nombre}</td><td>{money.format(product.precio)}</td><td>{product.activo ? 'Activo' : 'Inactivo'}</td>
+        <td><Link to={listPath + '/' + product.id + '/editar'} aria-label={'Editar ' + product.nombre}>Editar</Link></td></tr>)}</tbody>
+    </table>}
+  </section>
+}
+
+type ProductFormValues = typeof initialForm
+
+function fromProduct(product: AdminProductDetail): ProductFormValues {
+  return {
+    ...initialForm,
+    nombre: product.nombre,
+    descripcion: product.descripcion ?? '',
+    marca: product.marca ?? '',
+    precio: String(product.precio),
+    imagenUrl: product.imagenUrl ?? '',
+    idCategoria: String(product.idCategoria ?? ''),
+    stock: String(product.cantidadDisponible),
+    activo: product.activo,
+  }
+}
+
+export function NewProductPage() {
+  return <ProductForm initial={initialForm} />
+}
+
+export function EditProductPage() {
+  const { id } = useParams()
+  const productId = Number(id)
+
+  if (!/^\d+$/.test(id ?? '') || !Number.isSafeInteger(productId) || productId < 1) {
+    return <EditUnavailable message="Producto no encontrado." />
+  }
+
+  return <EditProductLoader key={productId} id={productId} />
+}
+
+function EditUnavailable({ message, retry }: { message: string; retry?: () => void }) {
+  return <section className="hu-card admin-products">
+    <Link to={listPath}>← Productos</Link>
+    <h2>Editar producto</h2>
+    <p role="alert">{message} {retry && <button type="button" onClick={retry}>Reintentar</button>}</p>
+  </section>
+}
+
+function EditProductLoader({ id }: { id: number }) {
+  const [product, setProduct] = useState<AdminProductDetail | null>(null)
+  const [failure, setFailure] = useState<{ message: string; retry: boolean } | null>(null)
+  const [attempt, retry] = useState(0)
+
+  useEffect(() => {
+    const session = readSession()
+    if (!session) return
+    let active = true
+    getAdminProduct(session.accessToken, id)
+      .then(result => { if (active) setProduct(result) })
+      .catch(reason => {
+        if (!active) return
+        if (reason instanceof ProductApiError && reason.status === 404) {
+          setFailure({ message: 'Producto no encontrado.', retry: false })
+        } else if (reason instanceof ProductApiError && [401, 403].includes(reason.status)) {
+          setFailure({ message: 'Inicia sesión como administrador para editar el producto.', retry: false })
+        } else {
+          setFailure({ message: 'No se pudo cargar el producto.', retry: true })
+        }
+      })
+    return () => { active = false }
+  }, [id, attempt])
+
+  if (failure) return <EditUnavailable message={failure.message} retry={failure.retry
+    ? () => { setFailure(null); retry(value => value + 1) }
+    : undefined} />
+
+  if (!product) return <section className="hu-card admin-products">
+    <Link to={listPath}>← Productos</Link><h2>Editar producto</h2>
+    <p role="status">Cargando producto…</p>
+  </section>
+
+  return <ProductForm initial={fromProduct(product)} productId={id} />
+}
+
+function ProductForm({ initial, productId }: { initial: ProductFormValues; productId?: number }) {
+  const editing = productId !== undefined
+  const navigate = useNavigate()
+  const [form, setForm] = useState(initial)
+  const [categories, setCategories] = useState<Category[] | null>(null)
+  const [categoryError, setCategoryError] = useState('')
+  const [attempt, retry] = useState(0)
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const session = readSession()
+    if (session) listCategories(session.accessToken)
+      .then(items => { if (active) setCategories(items) })
+      .catch(() => { if (active) setCategoryError('No se pudieron cargar las categorías.') })
+    return () => { active = false }
+  }, [attempt])
+
+  const update = (field: Exclude<keyof ProductFormValues, 'activo'>, value: string) =>
+    setForm(current => ({ ...current, [field]: value }))
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    setError('')
+    const session = readSession()
+    if (!session) { setError('Vuelve a iniciar sesión para guardar el producto.'); return }
+
+    const nombre = form.nombre.trim()
+    const descripcion = form.descripcion.trim()
+    const marca = form.marca.trim()
+    const imagenUrl = form.imagenUrl.trim()
+    const precio = Number(form.precio)
+    const idCategoria = Number(form.idCategoria)
+    const cantidadDisponible = Number(form.stock)
+    const changed = (field: Exclude<keyof ProductFormValues, 'activo'>) =>
+      form[field].trim() !== initial[field].trim()
+
+    if ((!editing || changed('nombre')) && (!nombre || nombre.length > 150)) {
+      setError('Ingresa un nombre de hasta 150 caracteres.'); return
+    }
+    if (!editing && !descripcion) { setError('Completa la descripción.'); return }
+    if (marca.length > 100) { setError('La marca no puede superar los 100 caracteres.'); return }
+    if ((!editing || changed('idCategoria')) && !categories?.some(item => item.id === idCategoria)) {
+      setError('Selecciona una categoría existente.'); return
+    }
+    if ((!editing || changed('imagenUrl')) && (imagenUrl.length > 500 || !isImageUrl(imagenUrl))) {
+      setError('Ingresa una URL de imagen (http:// o https://) de hasta 500 caracteres.'); return
+    }
+    if ((!editing || changed('precio')) && (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(form.precio.trim()) || !Number.isFinite(precio) || precio <= 0)) {
+      setError('El precio debe ser mayor que cero y tener hasta dos decimales.'); return
+    }
+    if ((!editing || changed('stock')) && (!/^\d+$/.test(form.stock.trim()) ||
+      !Number.isSafeInteger(cantidadDisponible) || cantidadDisponible > 2147483647)) {
+      setError('Las existencias deben ser un número entero entre 0 y 2147483647.'); return
+    }
+
+    const changes: ProductChanges = {}
+    if (editing) {
+      if (changed('nombre')) changes.nombre = nombre
+      if (changed('descripcion')) changes.descripcion = descripcion
+      if (changed('marca')) changes.marca = marca
+      if (changed('imagenUrl')) changes.imagenUrl = imagenUrl
+      if (changed('precio')) changes.precio = precio
+      if (changed('idCategoria')) changes.idCategoria = idCategoria
+      if (cantidadDisponible !== Number(initial.stock)) changes.cantidadDisponible = cantidadDisponible
+      if (form.activo !== initial.activo) changes.activo = form.activo
+      if (!Object.keys(changes).length) { setError('No hay cambios para guardar.'); return }
+      if (changes.activo !== undefined) {
+        const message = changes.activo
+          ? '¿Guardar los cambios y activar este producto? Volverá a aparecer en el catálogo público.'
+          : '¿Guardar los cambios y desactivar este producto? Dejará de aparecer en el catálogo público.'
+        if (!window.confirm(message)) return
+      }
+    }
+
+    setSubmitting(true)
+    try {
+      if (productId !== undefined) {
+        const updated = await updateProduct(session.accessToken, productId, changes)
+        navigate(listPath, { replace: true, state: { updated } })
+      } else {
+        const created = await createProduct(session.accessToken, { nombre, descripcion, imagenUrl, idCategoria, precio, cantidadDisponible, activo: form.activo })
+        navigate(listPath, { replace: true, state: { created: { ...created, activo: form.activo } } })
+      }
+    } catch (reason) {
+      if (reason instanceof ProductApiError && (reason.status === 401 || reason.status === 403)) {
+        setError('No tienes una sesión administrativa válida. Inicia sesión para guardar.')
+      } else if (reason instanceof ProductApiError && reason.status === 404) {
+        setError(editing ? 'El producto ya no está disponible para editar.' : 'El servidor aún no ofrece la creación de productos.')
+      } else {
+        setError(reason instanceof ProductApiError ? reason.message : 'No se pudo confirmar el guardado. Revisa el listado antes de reintentar.')
+      }
+    } finally { setSubmitting(false) }
+  }
+
+  const currentCategoryMissing = editing && form.idCategoria && !categories?.some(item => String(item.id) === form.idCategoria)
+
+  return <section className="hu-card admin-products">
+    <Link to={listPath}>← Productos</Link>
+    <h2>{editing ? 'Editar producto' : 'Nuevo producto'}</h2>
+    <form className="admin-product-form" onSubmit={submit} noValidate>
+      <label>Nombre del producto<input required maxLength={150} value={form.nombre} onChange={event => update('nombre', event.target.value)}/></label>
+      <label>Categoría<select required={!editing} value={form.idCategoria} disabled={!categories?.length} onChange={event => update('idCategoria', event.target.value)}>
+        <option value="">{categories || categoryError ? 'Selecciona una categoría' : 'Cargando categorías…'}</option>
+        {currentCategoryMissing && <option value={form.idCategoria}>Categoría actual</option>}
+        {categories?.map(category => <option value={category.id} key={category.id}>{category.nombre}</option>)}
+      </select></label>
+      {categoryError && <p className="admin-product-wide" role="alert">{categoryError} <button type="button" onClick={() => { setCategoryError(''); retry(value => value + 1) }}>Reintentar</button></p>}
+      {categories?.length === 0 && <p className="admin-product-wide">No hay categorías disponibles.</p>}
+      <label className="admin-product-wide">Descripción<textarea required={!editing} rows={3} value={form.descripcion} onChange={event => update('descripcion', event.target.value)}/></label>
+      <label className="admin-product-wide">URL de imagen<input required={!editing} type="url" maxLength={500} value={form.imagenUrl} onChange={event => update('imagenUrl', event.target.value)}/></label>
+      <label>Precio (COP)<input required type="number" min="0.01" step="0.01" value={form.precio} onChange={event => update('precio', event.target.value)}/></label>
+      {editing && <label>Marca<input maxLength={100} value={form.marca} onChange={event => update('marca', event.target.value)}/></label>}
+      <label>Existencias<input required type="number" min="0" max="2147483647" step="1"
+        value={form.stock} disabled={submitting} onChange={event => update('stock', event.target.value)}/></label>
+      <label>Visibilidad<select value={form.activo ? 'activo' : 'inactivo'} disabled={submitting}
+        onChange={event => setForm(current => ({ ...current, activo: event.target.value === 'activo' }))}>
+        <option value="activo">Activo</option>
+        <option value="inactivo">Inactivo</option>
+      </select></label>
+      {error && <p className="admin-product-wide admin-product-error" role="alert">{error}</p>}
+      <div className="hu-actions admin-product-wide">
+        <button className="hu-button" type="submit" disabled={submitting || (!editing && !categories?.length)}>{submitting ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar producto'}</button>
+        <Link className="hu-button hu-secondary" to={listPath}>Cancelar</Link>
+      </div>
+    </form>
+  </section>
+}
