@@ -8,6 +8,7 @@ import { PedidoRepository } from '../repositories/pedido.repository';
 import { Pedido } from '../entities/pedido.entity';
 import { EstadoPedido } from '../enums/estado-pedido.enum';
 import { CrearPedidoDto } from '../dto/crear-pedido.dto';
+import { CambiarEstadoPedidoDto } from '../dto/cambiar-estado-pedido.dto';
 
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -249,5 +250,71 @@ describe('PedidosService.obtenerDetalle', () => {
     await expect(servicio.obtenerDetalle(99)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+function crearServicioEstados(resultado: unknown) {
+  const cambiarEstado = jest.fn().mockResolvedValue(resultado);
+  const repositorio = { cambiarEstado } as unknown as PedidoRepository;
+  return { servicio: new PedidosService(repositorio), cambiarEstado };
+}
+
+function dtoEstado(estado: EstadoPedido): CambiarEstadoPedidoDto {
+  return { estado };
+}
+
+describe('PedidosService.cambiarEstado', () => {
+  it('devuelve el pedido actualizado con su historial', async () => {
+    const pedido = pedidoConHistorial();
+    pedido.estado = EstadoPedido.CONFIRMADO;
+    const { servicio, cambiarEstado } = crearServicioEstados({
+      estado: 'actualizado',
+      pedido,
+    });
+
+    const resultado = await servicio.cambiarEstado(
+      1,
+      dtoEstado(EstadoPedido.CONFIRMADO),
+      3,
+    );
+
+    expect(cambiarEstado).toHaveBeenCalledWith(
+      1,
+      EstadoPedido.CONFIRMADO,
+      3,
+    );
+    expect(resultado.estado).toBe(EstadoPedido.CONFIRMADO);
+    expect(resultado.historial).toHaveLength(2);
+  });
+
+  it('lanza 404 cuando el pedido no existe', async () => {
+    const { servicio } = crearServicioEstados({ estado: 'no-encontrado' });
+
+    await expect(
+      servicio.cambiarEstado(99, dtoEstado(EstadoPedido.CONFIRMADO), 3),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lanza 409 cuando la transición no es válida', async () => {
+    const { servicio } = crearServicioEstados({
+      estado: 'transicion-invalida',
+      estadoActual: EstadoPedido.ENTREGADO,
+      estadoSolicitado: EstadoPedido.CANCELADO,
+    });
+
+    await expect(
+      servicio.cambiarEstado(1, dtoEstado(EstadoPedido.CANCELADO), 3),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('lanza 409 cuando no se puede restituir el inventario', async () => {
+    const { servicio } = crearServicioEstados({
+      estado: 'inventario-no-disponible',
+      idProducto: 1,
+    });
+
+    await expect(
+      servicio.cambiarEstado(1, dtoEstado(EstadoPedido.CANCELADO), 3),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });

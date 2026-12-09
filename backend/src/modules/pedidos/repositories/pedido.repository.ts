@@ -32,6 +32,29 @@ export type ResultadoCrearPedido =
       cantidadDisponible: number;
     };
 
+export type ResultadoCambiarEstado =
+  | { estado: 'actualizado'; pedido: Pedido }
+  | { estado: 'no-encontrado' }
+  | {
+      estado: 'transicion-invalida';
+      estadoActual: EstadoPedido;
+      estadoSolicitado: EstadoPedido;
+    }
+  | { estado: 'inventario-no-disponible'; idProducto: number };
+
+const TRANSICIONES_VALIDAS: Record<EstadoPedido, EstadoPedido[]> = {
+  [EstadoPedido.PENDIENTE]: [
+    EstadoPedido.CONFIRMADO,
+    EstadoPedido.CANCELADO,
+  ],
+  [EstadoPedido.CONFIRMADO]: [
+    EstadoPedido.ENTREGADO,
+    EstadoPedido.CANCELADO,
+  ],
+  [EstadoPedido.ENTREGADO]: [],
+  [EstadoPedido.CANCELADO]: [],
+};
+
 interface LineaPedido {
   idProducto: number;
   nombreProducto: string;
@@ -203,6 +226,91 @@ export class PedidoRepository {
   async buscarDetallePorId(id: number): Promise<Pedido | null> {
     return this.modeloPedido.findByPk(id, {
       include: [{ model: DetallePedido }, { model: HistorialEstadoPedido }],
+    });
+  }
+
+  async cambiarEstado(
+    id: number,
+    nuevoEstado: EstadoPedido,
+    idUsuario: number,
+  ): Promise<ResultadoCambiarEstado> {
+    const conexion = this.modeloPedido.sequelize;
+
+    if (!conexion) {
+      throw new Error('No hay conexión con la base de datos');
+    }
+
+    return conexion.transaction(async (transaccion) => {
+      const pedido = await this.modeloPedido.findByPk(id, {
+        transaction: transaccion,
+        lock: transaccion.LOCK.UPDATE,
+      });
+
+      if (!pedido) {
+        return { estado: 'no-encontrado' } as const;
+      }
+
+      const estadosPermitidos = TRANSICIONES_VALIDAS[pedido.estado] ?? [];
+
+      if (!estadosPermitidos.includes(nuevoEstado)) {
+        return {
+          estado: 'transicion-invalida',
+          estadoActual: pedido.estado,
+          estadoSolicitado: nuevoEstado,
+        } as const;
+      }
+
+      if (nuevoEstado === EstadoPedido.CANCELADO) {
+        const detalles = await this.modeloDetalle.findAll({
+          where: { idPedido: id },
+          transaction: transaccion,
+        });
+
+        const restitucion = await this.servicioInventario.restituir(
+          detalles.map((detalle) => ({
+            idProducto: detalle.idProducto,
+            cantidad: detalle.cantidad,
+          })),
+          transaccion,
+        );
+
+        if (restitucion.estado === 'inventario-no-disponible') {
+          return {
+            estado: 'inventario-no-disponible',
+            idProducto: restitucion.idProducto,
+          } as const;
+        }
+      }
+
+      const estadoAnterior = pedido.estado;
+      const ahora = new Date();
+
+      await pedido.update(
+        { estado: nuevoEstado, fechaActualizacion: ahora } as never,
+        { transaction: transaccion },
+      );
+
+      await this.modeloHistorial.create(
+        {
+          idPedido: pedido.id,
+          estadoAnterior,
+          estadoNuevo: nuevoEstado,
+          idUsuario,
+          fechaCambio: ahora,
+        } as never,
+        { transaction: transaccion },
+      );
+
+      const actualizado = await this.modeloPedido.findByPk(id, {
+        include: [{ model: DetallePedido }, { model: HistorialEstadoPedido }],
+        transaction: transaccion,
+      });
+
+      if (!actualizado) {
+        throw new Error('No se pudo recuperar el pedido actualizado');
+      }
+
+      return { estado: 'actualizado', pedido: actualizado } as const;
     });
   }
 

@@ -14,6 +14,10 @@ export type ResultadoReservaInventario =
       cantidadDisponible: number;
     };
 
+export type ResultadoRestitucionInventario =
+  | { estado: 'restituido' }
+  | { estado: 'inventario-no-disponible'; idProducto: number };
+
 @Injectable()
 export class InventarioService {
   constructor(
@@ -60,6 +64,44 @@ export class InventarioService {
     }
 
     return { estado: 'reservado' };
+  }
+
+  async restituir(
+    items: ItemInventario[],
+    transaccion: Transaction,
+  ): Promise<ResultadoRestitucionInventario> {
+    const cantidades = this.agruparCantidades(items);
+    const idsProductos = [...cantidades.keys()].sort((a, b) => a - b);
+
+    if (idsProductos.length === 0) {
+      return { estado: 'restituido' };
+    }
+
+    const inventarios = await this.repositorioInventario.buscarPorProductos(
+      idsProductos,
+      transaccion,
+      true,
+    );
+
+    for (const idProducto of idsProductos) {
+      const inventario = inventarios.find(
+        (registro) => registro.idProducto === idProducto,
+      );
+
+      if (!inventario) {
+        return { estado: 'inventario-no-disponible', idProducto };
+      }
+
+      const cantidad = cantidades.get(idProducto) ?? 0;
+
+      await this.repositorioInventario.actualizarCantidad(
+        inventario.id,
+        Number(inventario.cantidadDisponible) + cantidad,
+        transaccion,
+      );
+    }
+
+    return { estado: 'restituido' };
   }
 
   private agruparCantidades(items: ItemInventario[]): Map<number, number> {
