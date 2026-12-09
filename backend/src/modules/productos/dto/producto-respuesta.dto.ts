@@ -27,6 +27,20 @@ export class ProductoRespuestaDto {
   cantidadDisponible: number;
 
   @ApiProperty({
+    example: 1,
+    nullable: true,
+    description: 'Identificador de la categoría del producto',
+  })
+  idCategoria: number | null;
+
+  @ApiProperty({
+    example: 'Tecnología',
+    nullable: true,
+    description: 'Nombre de la categoría del producto',
+  })
+  categoria: string | null;
+
+  @ApiProperty({
     example: true,
     description: 'Indica si el producto está disponible para compra (activo y existencias mayores a 0)',
   })
@@ -37,6 +51,8 @@ export class ProductoRespuestaDto {
     this.nombre = producto.nombre;
     this.imagenUrl = producto.imagenUrl ?? null;
     this.precio = Number(producto.precio);
+    this.idCategoria = producto.idCategoria ?? null;
+    this.categoria = producto.categoria?.nombre ?? null;
 
     const existenciasTotales = (producto.inventarios || []).reduce(
       (total, inventario) => total + Number(inventario.cantidadDisponible || 0),

@@ -1,8 +1,18 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
+import { Op, WhereOptions, col, fn, where as condicionWhere } from 'sequelize';
 import { Producto } from '../entities/producto.entity';
 import { Inventario } from '@modules/inventario/entities/inventario.entity';
 import { Categoria } from '@modules/categorias/entities/categoria.entity';
+
+export interface FiltrosCatalogoProductos {
+  buscar?: string;
+  idCategoria?: number;
+}
+
+function escaparComodines(texto: string): string {
+  return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
+}
 
 export interface DatosNuevoProducto {
   nombre: string;
@@ -54,14 +64,32 @@ export class ProductoRepository {
     private readonly modeloCategoria: typeof Categoria,
   ) {}
 
-  async obtenerTodosActivos(): Promise<Producto[]> {
+  async obtenerTodosActivos(
+    filtros: FiltrosCatalogoProductos = {},
+  ): Promise<Producto[]> {
+    const condiciones: WhereOptions[] = [{ activo: true }];
+
+    if (filtros.buscar) {
+      const patron = `%${escaparComodines(filtros.buscar.toLowerCase())}%`;
+      condiciones.push(
+        condicionWhere(fn('LOWER', col('Producto.nombre')), {
+          [Op.like]: patron,
+        }) as unknown as WhereOptions,
+      );
+    }
+
+    if (filtros.idCategoria) {
+      condiciones.push({ idCategoria: filtros.idCategoria });
+    }
+
     return this.modeloProducto.findAll({
-      where: {
-        activo: true,
-      },
+      where: condiciones.length === 1 ? condiciones[0] : { [Op.and]: condiciones },
       include: [
         {
           model: Inventario,
+        },
+        {
+          model: Categoria,
         },
       ],
       order: [['id', 'DESC']],
