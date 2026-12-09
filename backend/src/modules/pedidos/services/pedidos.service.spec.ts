@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PedidosService } from './pedidos.service';
 import { PedidoRepository } from '../repositories/pedido.repository';
 import { Pedido } from '../entities/pedido.entity';
@@ -157,6 +161,93 @@ describe('PedidosService.crear', () => {
 
     await expect(servicio.crear(crearDto())).rejects.toBeInstanceOf(
       ConflictException,
+    );
+  });
+});
+
+function pedidoConHistorial(): Pedido {
+  return {
+    ...pedidoDePrueba(),
+    historial: [
+      {
+        estadoAnterior: 'pendiente',
+        estadoNuevo: 'confirmado',
+        idUsuario: 3,
+        fechaCambio: new Date('2026-12-09T15:05:00.000Z'),
+      },
+      {
+        estadoAnterior: null,
+        estadoNuevo: 'pendiente',
+        idUsuario: null,
+        fechaCambio: new Date('2026-12-09T15:00:00.000Z'),
+      },
+    ],
+  } as unknown as Pedido;
+}
+
+function crearServicioAdministrativo(opciones: {
+  pedidos?: Pedido[];
+  detalle?: Pedido | null;
+}) {
+  const listarTodos = jest.fn().mockResolvedValue(opciones.pedidos ?? []);
+  const buscarDetallePorId = jest
+    .fn()
+    .mockResolvedValue(opciones.detalle ?? null);
+  const repositorio = {
+    listarTodos,
+    buscarDetallePorId,
+  } as unknown as PedidoRepository;
+  return { servicio: new PedidosService(repositorio), listarTodos, buscarDetallePorId };
+}
+
+describe('PedidosService.listar', () => {
+  it('devuelve los pedidos con sus datos de contacto', async () => {
+    const pedido = pedidoDePrueba();
+    const { servicio, listarTodos } = crearServicioAdministrativo({
+      pedidos: [pedido],
+    });
+
+    const resultado = await servicio.listar();
+
+    expect(listarTodos).toHaveBeenCalledTimes(1);
+    expect(resultado).toHaveLength(1);
+    expect(resultado[0].nombreComprador).toBe('Ana Pérez');
+    expect(resultado[0].telefonoComprador).toBe('3001234567');
+    expect(resultado[0].total).toBe(480000);
+  });
+
+  it('devuelve una lista vacía cuando no hay pedidos', async () => {
+    const { servicio, listarTodos } = crearServicioAdministrativo({
+      pedidos: [],
+    });
+
+    await expect(servicio.listar()).resolves.toEqual([]);
+    expect(listarTodos).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PedidosService.obtenerDetalle', () => {
+  it('devuelve el detalle con contacto, líneas e historial cronológico', async () => {
+    const { servicio, buscarDetallePorId } = crearServicioAdministrativo({
+      detalle: pedidoConHistorial(),
+    });
+
+    const resultado = await servicio.obtenerDetalle(1);
+
+    expect(buscarDetallePorId).toHaveBeenCalledWith(1);
+    expect(resultado.nombreComprador).toBe('Ana Pérez');
+    expect(resultado.telefonoComprador).toBe('3001234567');
+    expect(resultado.detalles[0].nombreProducto).toBe('Teclado Mecánico RGB');
+    expect(resultado.historial).toHaveLength(2);
+    expect(resultado.historial[0].estadoNuevo).toBe('pendiente');
+    expect(resultado.historial[1].estadoNuevo).toBe('confirmado');
+  });
+
+  it('lanza 404 cuando el pedido no existe', async () => {
+    const { servicio } = crearServicioAdministrativo({ detalle: null });
+
+    await expect(servicio.obtenerDetalle(99)).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 });

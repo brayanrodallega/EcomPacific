@@ -191,6 +191,21 @@ export class PedidoRepository {
     }
   }
 
+  async listarTodos(): Promise<Pedido[]> {
+    return this.modeloPedido.findAll({
+      order: [
+        ['fechaPedido', 'DESC'],
+        ['id', 'DESC'],
+      ],
+    });
+  }
+
+  async buscarDetallePorId(id: number): Promise<Pedido | null> {
+    return this.modeloPedido.findByPk(id, {
+      include: [{ model: DetallePedido }, { model: HistorialEstadoPedido }],
+    });
+  }
+
   private async buscarPorCodigoSolicitud(
     codigoSolicitud: string,
     transaccion?: Transaction,

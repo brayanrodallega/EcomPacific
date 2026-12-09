@@ -2,10 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { CrearPedidoDto } from '../dto/crear-pedido.dto';
 import { PedidoCreadoRespuestaDto } from '../dto/pedido-creado-respuesta.dto';
+import {
+  PedidoAdministrativoDto,
+  PedidoDetalleAdministrativoDto,
+} from '../dto/pedido-administrativo.dto';
 import { PedidoRepository } from '../repositories/pedido.repository';
 
 @Injectable()
@@ -45,5 +50,20 @@ export class PedidosService {
           `El producto con ID ${resultado.idProducto} solo tiene ${resultado.cantidadDisponible} unidades disponibles`,
         );
     }
+  }
+
+  async listar(): Promise<PedidoAdministrativoDto[]> {
+    const pedidos = await this.repositorioPedido.listarTodos();
+    return pedidos.map((pedido) => new PedidoAdministrativoDto(pedido));
+  }
+
+  async obtenerDetalle(id: number): Promise<PedidoDetalleAdministrativoDto> {
+    const pedido = await this.repositorioPedido.buscarDetallePorId(id);
+
+    if (!pedido) {
+      throw new NotFoundException(`El pedido con ID ${id} no existe`);
+    }
+
+    return new PedidoDetalleAdministrativoDto(pedido);
   }
 }
