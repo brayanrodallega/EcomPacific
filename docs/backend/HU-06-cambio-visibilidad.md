@@ -48,10 +48,8 @@ el endpoint no puede modificar datos comerciales por accidente.
     `activo: false` para poder reactivarlo.
 - Al reactivar vuelve a aparecer en catálogo y detalle público.
 - El producto y sus registros de inventario se conservan; solo cambia el estado.
-- El registro de pedidos todavía no está integrado, por lo que la validación de
-  "no se admite en pedidos nuevos" queda pendiente de esa integración. La
-  exclusión del catálogo y del detalle público ya deja el producto fuera del
-  flujo de compra actual.
+- Un producto inactivo no se admite en pedidos nuevos: `POST /api/pedidos`
+  responde `409` (ver la verificación con pedidos más abajo).
 
 ## Pruebas automatizadas
 
@@ -179,6 +177,26 @@ Campo extra `precio`:
 
 **Resultado:** `200 OK`, con `"activo": true` y `"disponible": true`.
 
+## Verificación con pedidos (criterio pendiente, cerrado en sprint 4)
+
+Cuando se implementó esta HU no existía el registro de pedidos, así que el
+criterio "no se admite en pedidos nuevos" quedó pendiente. Se verificó con el
+registro de pedidos de HU-10, sobre una base limpia con todas las migraciones y
+seeders, servidor con `NODE_ENV=production`.
+
+| # | Caso | Esperado | Obtenido |
+| ---: | --- | --- | --- |
+| 1 | Pedido con el producto 4 mientras está activo | `201` | `201` ✅ |
+| 2 | Desactivar el producto 4 | `200`, `activo: false` | `200` ✅ |
+| 3 | Pedido nuevo con el producto 4 | `409` | `409 El producto con ID 4 no está disponible` ✅ |
+| 4 | Stock del producto 4 tras el rechazo | Sin cambios (9) | 9 ✅ |
+| 5 | Pedido mixto: producto 1 (activo) + producto 4 (inactivo) | `409` | `409 El producto con ID 4 no está disponible` ✅ |
+| 6 | Stock del producto 1 tras el rechazo | Sin descuento parcial (12) | 12 ✅ |
+| 7 | Consultar el pedido del caso 1 | `200` con su línea | `200`, línea `Laptop Gaming` ✅ |
+| 8 | Reactivar y pedir de nuevo | `201` | `201` ✅ |
+
+Desactivar no borra el producto ni afecta los pedidos que ya lo incluían.
+
 ## Conclusión
 
 La HU-06 cumple lo pedido:
@@ -187,4 +205,6 @@ La HU-06 cumple lo pedido:
 - El cambio afecta únicamente el estado de publicación.
 - El producto no se borra y conserva sus datos y su inventario.
 - Al desactivar desaparece del catálogo y del detalle público; al reactivar vuelve.
+- Un producto inactivo no se admite en pedidos nuevos, ni solo ni junto a
+  productos activos, y el rechazo no descuenta stock.
 - Un producto inexistente responde `404` sin efectos secundarios.

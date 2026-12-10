@@ -158,6 +158,25 @@ Solo cambiaron los dos campos enviados; `nombre`, `stockMinimo`, `marca` y categ
 }
 ```
 
+## Pedidos históricos (criterio verificado en sprint 4)
+
+Criterio: *"Editar un producto no altera precios o nombres históricos de
+pedidos ya registrados"*. Cuando se implementó esta HU no existían pedidos;
+se verificó con el registro de pedidos de HU-10, sobre una base limpia con
+todas las migraciones y seeders, servidor con `NODE_ENV=production`.
+
+Cada línea de pedido (`detalle_pedido`) guarda una copia de `nombreProducto` y
+`precioUnitario` al momento de la compra; el pedido se lee desde esas copias y
+no desde la tabla `producto`.
+
+| # | Caso | Esperado | Obtenido |
+| ---: | --- | --- | --- |
+| 1 | Pedido de 2 unidades del producto 1 | `201`, Teclado Mecánico RGB a 240000 | Igual ✅ |
+| 2 | `PATCH /api/productos/1` con nombre y precio nuevos | `200`, Teclado Editado HU05 a 275000 | Igual ✅ |
+| 3 | Consultar el pedido del caso 1 | Conserva Teclado Mecánico RGB, 240000 y total 480000 | Igual ✅ |
+| 4 | Pedido nuevo del producto 1 | Usa Teclado Editado HU05 a 275000 | Igual ✅ |
+| 5 | Restaurar el producto y consultar el pedido del caso 1 | Sin cambios | Sin cambios ✅ |
+
 ## Conclusión
 
 La consulta administrativa y la edición cumplen lo pedido:
@@ -165,5 +184,6 @@ La consulta administrativa y la edición cumplen lo pedido:
 - El administrador puede precargar el formulario con productos activos e inactivos.
 - La edición es parcial y valida las mismas reglas que la creación.
 - Un producto inexistente responde `404`.
+- Editar un producto no cambia el nombre ni el precio de los pedidos ya registrados.
 - Los datos inválidos o las peticiones sin permisos no modifican el producto.
 - Los valores usados en las pruebas se restauraron y la base de datos quedó igual que antes.
