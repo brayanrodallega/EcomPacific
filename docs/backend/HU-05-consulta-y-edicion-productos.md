@@ -74,6 +74,15 @@ Comportamiento:
 - Si el producto no existe se responde `404`.
 - Si un dato es inválido, no se modifica nada.
 - Un cuerpo vacío `{}` es válido y devuelve el producto sin cambios.
+- `null` solo se acepta en los campos que pueden quedar vacíos: `descripcion`,
+  `marca` y `ubicacionAlmacen`. En `nombre`, `precio`, `imagenUrl`,
+  `idCategoria`, `activo`, `cantidadDisponible`, `stockMinimo` e `idAlmacen`
+  responde `400`. Antes de esta corrección, por ejemplo `{"precio": null}` pasaba
+  la validación y llegaba a la base de datos, que lo rechazaba con un error
+  `500`. Un campo omitido sigue significando "no cambiar".
+- Por la misma regla, al crear un producto `activo`, `stockMinimo` e
+  `idAlmacen` se pueden omitir para usar su valor por defecto, pero enviarlos en
+  `null` responde `400`.
 
 ## Resultados de las pruebas
 
