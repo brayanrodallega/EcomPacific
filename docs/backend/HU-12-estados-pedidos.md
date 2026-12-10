@@ -14,6 +14,10 @@ el inventario una sola vez.
 
 ## Transiciones permitidas
 
+Los estados y sus transiciones no están escritos en el código: se leen de las
+tablas `estado_pedido` y `transicion_estado_pedido`. La migración
+`20261210000000-estados-pedido.js` las crea con estos valores iniciales:
+
 | Estado actual | Estado destino permitido |
 |---|---|
 | `pendiente` | `confirmado`, `cancelado` |
@@ -26,8 +30,31 @@ Cualquier otro intento responde `409`. Por ejemplo:
 - `pendiente → entregado` no está permitido: primero hay que confirmar.
 - `entregado → cancelado` no está permitido porque el pedido ya se entregó.
 - `cancelado → cancelado` no está permitido y evita restituir stock dos veces.
-- El destino `pendiente` se rechaza con `400` porque no es un estado al que se
-  pueda volver.
+- Volver a `pendiente` responde `409` porque ninguna transición llega a ese
+  estado.
+- Un estado que no existe en `estado_pedido` (por ejemplo `enviado`) responde
+  `400`.
+
+## Estados y transiciones en la base de datos
+
+| Tabla | Columnas | Uso |
+|---|---|---|
+| `estado_pedido` | `idEstadoPedido`, `nombre` (único) | Catálogo de estados |
+| `transicion_estado_pedido` | `idTransicion`, `idEstadoOrigen`, `idEstadoDestino` (par único) | Cambios permitidos |
+| `pedido` | `idEstadoPedido` → `estado_pedido` | Estado actual del pedido |
+| `historial_estado_pedido` | `idEstadoAnterior`, `idEstadoNuevo` → `estado_pedido` | Auditoría |
+
+- Para permitir un cambio nuevo basta con insertar una fila en
+  `transicion_estado_pedido`; no hay que tocar el código.
+- En el código solo quedan dos nombres con significado propio: `pendiente`
+  (estado con el que nace un pedido) y `cancelado` (dispara la restitución de
+  stock).
+- La migración es idempotente y convierte los datos existentes: el texto de
+  `pedido.estado`, `historial_estado_pedido.estadoAnterior` y `estadoNuevo` se
+  reemplaza por la llave del estado correspondiente. Si encuentra un estado que
+  no existe en el catálogo, se detiene sin borrar nada. Su `down()` devuelve las
+  columnas de texto con sus valores.
+- La API no cambia: los estados se siguen enviando y devolviendo por nombre.
 
 ## Contrato de la petición
 
@@ -39,8 +66,10 @@ Cualquier otro intento responde `409`. Por ejemplo:
 }
 ```
 
-`estado` debe ser `confirmado`, `entregado` o `cancelado`. Campos extra se
-rechazan por el `ValidationPipe` global.
+`estado` es el nombre de un estado registrado en `estado_pedido`. Se eliminan
+los espacios y se convierte a minúsculas antes de validar (`" Confirmado "` se
+interpreta como `confirmado`). Campos extra se rechazan por el
+`ValidationPipe` global.
 
 ## Contrato de la respuesta
 
@@ -81,12 +110,33 @@ cronológico:
         "idUsuario": 1,
         "fechaCambio": "2026-12-09T20:01:00.000Z"
       }
-    ]
+    ],
+    "transicionesDisponibles": ["entregado", "cancelado"]
   },
   "timestamp": "2026-12-09T20:01:00.500Z",
   "path": "/api/pedidos/20/estado"
 }
 ```
+
+### Transiciones disponibles
+
+`GET /api/pedidos/:id` y la respuesta de `PATCH /api/pedidos/:id/estado`
+incluyen `transicionesDisponibles`: los estados a los que el pedido puede pasar
+desde su estado actual, leídos de `transicion_estado_pedido`. El panel
+administrativo los usa para mostrar solo las acciones válidas, sin tener las
+reglas copiadas en el frontend.
+
+| Estado actual | `transicionesDisponibles` |
+| --- | --- |
+| `pendiente` | `["confirmado", "cancelado"]` |
+| `confirmado` | `["entregado", "cancelado"]` |
+| `entregado` | `[]` |
+| `cancelado` | `[]` |
+
+La lista vacía indica un estado final. El listado `GET /api/pedidos` y la
+respuesta pública de `POST /api/pedidos` no incluyen este campo. El backend
+sigue validando cada cambio aunque el frontend solo muestre las opciones
+válidas.
 
 ## Reglas de negocio
 
@@ -117,7 +167,8 @@ cronológico:
 |---|---|---|
 | Sin token | `401` | `Token inválido o expirado` |
 | Rol distinto de administrador | `403` | `No tienes permisos para acceder a este recurso` |
-| Estado destino inválido o ausente | `400` | Error de validación |
+| Estado vacío, ausente o que no es texto | `400` | Error de validación |
+| Estado que no existe en `estado_pedido` | `400` | `El estado X no existe` |
 | Pedido inexistente | `404` | `El pedido con ID X no existe` |
 | Transición no permitida o estado terminal | `409` | `No se puede cambiar el pedido de X a Y` |
 | Inventario no disponible para restituir | `409` | `No se pudo restituir el inventario del producto X` |
@@ -129,6 +180,7 @@ npm test -- --runInBand
 ```
 
 ```text
+PASS src/modules/productos/dto/actualizar-producto.dto.spec.ts
 PASS src/modules/pedidos/dto/cambiar-estado-pedido.dto.spec.ts
 PASS src/modules/inventario/services/inventario.service.spec.ts
 PASS src/modules/pedidos/services/pedidos.service.spec.ts
@@ -138,16 +190,22 @@ PASS src/modules/productos/dto/actualizar-existencias.dto.spec.ts
 PASS src/modules/productos/dto/actualizar-visibilidad.dto.spec.ts
 PASS src/modules/productos/dto/producto-respuesta.dto.spec.ts
 
-Test Suites: 8 passed, 8 total
-Tests:       70 passed, 70 total
+Test Suites: 9 passed, 9 total
+Tests:       96 passed, 96 total
 ```
 
 Pruebas nuevas de HU-12:
 
-- DTO: acepta `confirmado`, `entregado` y `cancelado`; rechaza `pendiente`,
-  estados inexistentes, petición sin estado y campos extra.
+- DTO: acepta nombres de estado, normaliza espacios y mayúsculas; rechaza
+  vacío, solo espacios, números, booleanos, más de 50 caracteres, petición sin
+  estado y campos extra. Que el estado exista lo decide la base de datos.
 - Servicio: devuelve el pedido actualizado con historial, `404` si no existe,
-  `409` por transición inválida y `409` si no se puede restituir el inventario.
+  `400` si el estado no existe, `409` por transición inválida y `409` si no se
+  puede restituir el inventario.
+- Detalle: `transicionesDisponibles` lista los destinos del estado actual en
+  orden y queda vacía en un estado final.
+- Productos: crear o editar con una categoría inexistente responde `400` sin
+  escribir en la base (la validación pasa por `CategoriasService`).
 - Inventario: `restituir` devuelve la cantidad al almacén, agrupa las líneas del
   mismo producto y rechaza la operación si el producto no tiene inventario.
 
@@ -173,6 +231,75 @@ usuario `CLIENTE` temporal para comprobar el `403`.
 | 12 | Dos cancelaciones simultáneas (1 unidad) | `200/409`, restitución única | `200/409`, stock 12 e historial 2 ✅ |
 | 13 | Pedido inexistente | `404` | `404 El pedido con ID 999999 no existe` ✅ |
 | 14 | Limpieza | Sin pedidos de prueba y stock 15 | 0 pedidos y stock 15 ✅ |
+
+La tabla anterior corresponde a la versión con estados fijos en el código. En
+esa versión el destino `pendiente` respondía `400`; ahora responde `409`.
+
+### Verificación con estados en la base de datos
+
+Base limpia `ecompacific_prueba_estados`: migraciones hasta HU-10 y seeders,
+dos pedidos con estados en texto (`confirmado` y `cancelado`) y su historial
+para simular datos existentes, y luego `npm run db:migrate`.
+
+Migración:
+
+- Crea los 4 estados y las 4 transiciones.
+- Convierte los pedidos a `idEstadoPedido` 2 (`confirmado`) y 4 (`cancelado`) y
+  el historial a llaves, sin perder registros.
+- Deja las llaves foráneas `fk_pedido_estado_pedido`,
+  `fk_historial_estado_anterior` y `fk_historial_estado_nuevo`.
+- `db:migrate:undo` devuelve las columnas de texto con los mismos valores y
+  borra las dos tablas; volver a migrar deja todo igual.
+
+API (`NODE_ENV=production`, sin `synchronize`, puerto 3104):
+
+| # | Caso | Esperado | Obtenido |
+| ---: | --- | --- | --- |
+| 1 | `GET /api/categorias` con `ADMIN` | `200` con Tecnología | `200` ✅ |
+| 2 | `GET /api/categorias` con `VENDEDOR` | `403` | `403` ✅ |
+| 3 | `GET /api/categorias` sin token | `401` | `401` ✅ |
+| 4 | Crear producto con categoría 999 | `400` | `400 La categoría con ID 999 no existe` ✅ |
+| 5 | Crear producto con categoría 1 | `201` | `201`, categoría Tecnología ✅ |
+| 6 | Editar producto a categoría 999 | `400` | `400` ✅ |
+| 7 | Pedidos existentes tras migrar | `confirmado` y `cancelado` | Iguales ✅ |
+| 8 | Historial existente tras migrar | `null>pendiente`, `pendiente>confirmado` | Igual ✅ |
+| 9 | Crear pedido | `201` en `pendiente` | `201 pendiente` ✅ |
+| 10 | Stock tras crear (2 unidades) | 15 → 13 | 13 ✅ |
+| 11 | Estado `enviado` | `400` | `400 El estado enviado no existe` ✅ |
+| 12 | `pendiente → Entregado` | `409` | `409 No se puede cambiar el pedido de pendiente a entregado` ✅ |
+| 13 | `pendiente → pendiente` | `409` | `409` ✅ |
+| 14 | Cambio con `VENDEDOR` | `403` | `403` ✅ |
+| 15 | `pendiente → " Confirmado "` | `200 confirmado` | `200 confirmado` ✅ |
+| 16 | `confirmado → entregado` | `200 entregado` | `200 entregado` ✅ |
+| 17 | Historial del pedido | 3 registros con nombres | `null>pendiente`, `pendiente>confirmado`, `confirmado>entregado` ✅ |
+| 18 | `entregado → cancelado` | `409` | `409` ✅ |
+| 19 | Cancelar desde `pendiente` (3 unidades) | `200` y stock restituido | `200`, stock 13 ✅ |
+| 20 | Pedido migrado `cancelado → confirmado` | `409` | `409` ✅ |
+| 21 | Pedido inexistente | `404` | `404` ✅ |
+
+### Verificación de `transicionesDisponibles`
+
+Base limpia `ecompacific_prueba_transiciones` con todas las migraciones y
+seeders, `NODE_ENV=production`, puerto 3104.
+
+| # | Caso | Esperado | Obtenido |
+| ---: | --- | --- | --- |
+| 1 | Detalle de un pedido `pendiente` | `["confirmado","cancelado"]` | Igual ✅ |
+| 2 | Respuesta de `PATCH` a `confirmado` | `["entregado","cancelado"]` | Igual ✅ |
+| 3 | Detalle del pedido `confirmado` | `["entregado","cancelado"]` | Igual ✅ |
+| 4 | Respuesta de `PATCH` a `entregado` | `[]` | `[]` ✅ |
+| 5 | Historial tras los cambios | 3 registros | 3 ✅ |
+| 6 | Respuesta de `PATCH` a `cancelado` | `[]` | `[]` ✅ |
+| 7 | Listado `GET /api/pedidos` | Sin el campo | Sin el campo ✅ |
+| 8 | Respuesta pública de `POST /api/pedidos` | Sin el campo | Sin el campo ✅ |
+
+## Módulo de categorías
+
+`GET /api/categorias` (solo `ADMIN`) pasó de `ProductosModule` a un módulo
+propio, `CategoriasModule` (`controllers`, `services`, `repositories`).
+`ProductosService` valida la categoría con `CategoriasService.existe` y
+`ProductoRepository` ya no consulta la tabla `categorias` por su cuenta. La ruta,
+el rol y la respuesta no cambiaron.
 
 ## Pendiente
 

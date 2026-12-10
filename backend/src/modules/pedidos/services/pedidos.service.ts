@@ -84,6 +84,10 @@ export class PedidosService {
         return new PedidoDetalleAdministrativoDto(resultado.pedido);
       case 'no-encontrado':
         throw new NotFoundException(`El pedido con ID ${id} no existe`);
+      case 'estado-no-encontrado':
+        throw new BadRequestException(
+          `El estado ${resultado.estadoSolicitado} no existe`,
+        );
       case 'transicion-invalida':
         throw new ConflictException(
           `No se puede cambiar el pedido de ${resultado.estadoActual} a ${resultado.estadoSolicitado}`,

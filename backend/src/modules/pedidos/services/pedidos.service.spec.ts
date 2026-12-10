@@ -6,7 +6,6 @@ import {
 import { PedidosService } from './pedidos.service';
 import { PedidoRepository } from '../repositories/pedido.repository';
 import { Pedido } from '../entities/pedido.entity';
-import { EstadoPedido } from '../enums/estado-pedido.enum';
 import { CrearPedidoDto } from '../dto/crear-pedido.dto';
 import { CambiarEstadoPedidoDto } from '../dto/cambiar-estado-pedido.dto';
 
@@ -20,7 +19,7 @@ function pedidoDePrueba(): Pedido {
     nombreComprador: 'Ana Pérez',
     telefonoComprador: '3001234567',
     total: 480000,
-    estado: EstadoPedido.PENDIENTE,
+    estado: { nombre: 'pendiente' },
     fechaPedido: new Date('2026-12-09T15:00:00.000Z'),
     fechaActualizacion: new Date('2026-12-09T15:00:00.000Z'),
     detalles: [
@@ -61,7 +60,7 @@ describe('PedidosService.crear', () => {
 
     expect(crearPedido).toHaveBeenCalledTimes(1);
     expect(resultado.id).toBe(1);
-    expect(resultado.estado).toBe(EstadoPedido.PENDIENTE);
+    expect(resultado.estado).toBe('pendiente');
     expect(resultado.total).toBe(480000);
     expect(resultado.detalles[0].nombreProducto).toBe('Teclado Mecánico RGB');
     expect(resultado).not.toHaveProperty('nombreComprador');
@@ -171,14 +170,14 @@ function pedidoConHistorial(): Pedido {
     ...pedidoDePrueba(),
     historial: [
       {
-        estadoAnterior: 'pendiente',
-        estadoNuevo: 'confirmado',
+        estadoAnterior: { nombre: 'pendiente' },
+        estadoNuevo: { nombre: 'confirmado' },
         idUsuario: 3,
         fechaCambio: new Date('2026-12-09T15:05:00.000Z'),
       },
       {
         estadoAnterior: null,
-        estadoNuevo: 'pendiente',
+        estadoNuevo: { nombre: 'pendiente' },
         idUsuario: null,
         fechaCambio: new Date('2026-12-09T15:00:00.000Z'),
       },
@@ -244,6 +243,38 @@ describe('PedidosService.obtenerDetalle', () => {
     expect(resultado.historial[1].estadoNuevo).toBe('confirmado');
   });
 
+  it('incluye las transiciones disponibles desde el estado actual', async () => {
+    const pedido = pedidoConHistorial();
+    pedido.estado = {
+      nombre: 'pendiente',
+      transicionesSalientes: [
+        { idEstadoDestino: 4, estadoDestino: { nombre: 'cancelado' } },
+        { idEstadoDestino: 2, estadoDestino: { nombre: 'confirmado' } },
+      ],
+    } as unknown as Pedido['estado'];
+    const { servicio } = crearServicioAdministrativo({ detalle: pedido });
+
+    const resultado = await servicio.obtenerDetalle(1);
+
+    expect(resultado.transicionesDisponibles).toEqual([
+      'confirmado',
+      'cancelado',
+    ]);
+  });
+
+  it('devuelve transiciones vacías cuando el estado es final', async () => {
+    const pedido = pedidoConHistorial();
+    pedido.estado = {
+      nombre: 'entregado',
+      transicionesSalientes: [],
+    } as unknown as Pedido['estado'];
+    const { servicio } = crearServicioAdministrativo({ detalle: pedido });
+
+    const resultado = await servicio.obtenerDetalle(1);
+
+    expect(resultado.transicionesDisponibles).toEqual([]);
+  });
+
   it('lanza 404 cuando el pedido no existe', async () => {
     const { servicio } = crearServicioAdministrativo({ detalle: null });
 
@@ -259,14 +290,14 @@ function crearServicioEstados(resultado: unknown) {
   return { servicio: new PedidosService(repositorio), cambiarEstado };
 }
 
-function dtoEstado(estado: EstadoPedido): CambiarEstadoPedidoDto {
+function dtoEstado(estado: string): CambiarEstadoPedidoDto {
   return { estado };
 }
 
 describe('PedidosService.cambiarEstado', () => {
   it('devuelve el pedido actualizado con su historial', async () => {
     const pedido = pedidoConHistorial();
-    pedido.estado = EstadoPedido.CONFIRMADO;
+    pedido.estado = { nombre: 'confirmado' } as Pedido['estado'];
     const { servicio, cambiarEstado } = crearServicioEstados({
       estado: 'actualizado',
       pedido,
@@ -274,16 +305,16 @@ describe('PedidosService.cambiarEstado', () => {
 
     const resultado = await servicio.cambiarEstado(
       1,
-      dtoEstado(EstadoPedido.CONFIRMADO),
+      dtoEstado('confirmado'),
       3,
     );
 
     expect(cambiarEstado).toHaveBeenCalledWith(
       1,
-      EstadoPedido.CONFIRMADO,
+      'confirmado',
       3,
     );
-    expect(resultado.estado).toBe(EstadoPedido.CONFIRMADO);
+    expect(resultado.estado).toBe('confirmado');
     expect(resultado.historial).toHaveLength(2);
   });
 
@@ -291,19 +322,30 @@ describe('PedidosService.cambiarEstado', () => {
     const { servicio } = crearServicioEstados({ estado: 'no-encontrado' });
 
     await expect(
-      servicio.cambiarEstado(99, dtoEstado(EstadoPedido.CONFIRMADO), 3),
+      servicio.cambiarEstado(99, dtoEstado('confirmado'), 3),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lanza 400 cuando el estado no existe en la base de datos', async () => {
+    const { servicio } = crearServicioEstados({
+      estado: 'estado-no-encontrado',
+      estadoSolicitado: 'enviado',
+    });
+
+    await expect(
+      servicio.cambiarEstado(1, dtoEstado('enviado'), 3),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('lanza 409 cuando la transición no es válida', async () => {
     const { servicio } = crearServicioEstados({
       estado: 'transicion-invalida',
-      estadoActual: EstadoPedido.ENTREGADO,
-      estadoSolicitado: EstadoPedido.CANCELADO,
+      estadoActual: 'entregado',
+      estadoSolicitado: 'cancelado',
     });
 
     await expect(
-      servicio.cambiarEstado(1, dtoEstado(EstadoPedido.CANCELADO), 3),
+      servicio.cambiarEstado(1, dtoEstado('cancelado'), 3),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -314,7 +356,7 @@ describe('PedidosService.cambiarEstado', () => {
     });
 
     await expect(
-      servicio.cambiarEstado(1, dtoEstado(EstadoPedido.CANCELADO), 3),
+      servicio.cambiarEstado(1, dtoEstado('cancelado'), 3),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });

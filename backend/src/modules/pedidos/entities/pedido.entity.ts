@@ -9,8 +9,10 @@ import {
   Default,
   Unique,
   HasMany,
+  ForeignKey,
+  BelongsTo,
 } from 'sequelize-typescript';
-import { EstadoPedido } from '../enums/estado-pedido.enum';
+import { EstadoPedido } from './estado-pedido.entity';
 import { DetallePedido } from './detalle-pedido.entity';
 import { HistorialEstadoPedido } from './historial-estado-pedido.entity';
 
@@ -41,13 +43,13 @@ export class Pedido extends Model {
   @Column({ field: 'total', type: DataType.DECIMAL(12, 2) })
   declare total: number;
 
+  @ForeignKey(() => EstadoPedido)
   @AllowNull(false)
-  @Default(EstadoPedido.PENDIENTE)
-  @Column({
-    field: 'estado',
-    type: DataType.ENUM(...Object.values(EstadoPedido)),
-  })
-  declare estado: EstadoPedido;
+  @Column({ field: 'idEstadoPedido', type: DataType.INTEGER })
+  declare idEstadoPedido: number;
+
+  @BelongsTo(() => EstadoPedido, 'idEstadoPedido')
+  declare estado?: EstadoPedido;
 
   @AllowNull(false)
   @Default(DataType.NOW)

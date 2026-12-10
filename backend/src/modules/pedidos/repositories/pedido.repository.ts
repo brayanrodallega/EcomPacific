@@ -1,13 +1,43 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
-import { Transaction, UniqueConstraintError } from 'sequelize';
+import { Includeable, Transaction, UniqueConstraintError } from 'sequelize';
 import { Producto } from '@modules/productos/entities/producto.entity';
 import { ProductoRepository } from '@modules/productos/repositories/producto.repository';
 import { InventarioService } from '@modules/inventario/services/inventario.service';
 import { Pedido } from '../entities/pedido.entity';
 import { DetallePedido } from '../entities/detalle-pedido.entity';
 import { HistorialEstadoPedido } from '../entities/historial-estado-pedido.entity';
-import { EstadoPedido } from '../enums/estado-pedido.enum';
+import { EstadoPedido } from '../entities/estado-pedido.entity';
+import { TransicionEstadoPedido } from '../entities/transicion-estado-pedido.entity';
+
+const ESTADO_INICIAL = 'pendiente';
+const ESTADO_CANCELADO = 'cancelado';
+
+const INCLUIR_ESTADO: Includeable = { model: EstadoPedido, as: 'estado' };
+
+const INCLUIR_ESTADO_CON_TRANSICIONES: Includeable = {
+  model: EstadoPedido,
+  as: 'estado',
+  include: [
+    {
+      model: TransicionEstadoPedido,
+      as: 'transicionesSalientes',
+      include: [{ model: EstadoPedido, as: 'estadoDestino' }],
+    },
+  ],
+};
+
+const INCLUIR_DETALLE_COMPLETO: Includeable[] = [
+  INCLUIR_ESTADO_CON_TRANSICIONES,
+  { model: DetallePedido },
+  {
+    model: HistorialEstadoPedido,
+    include: [
+      { model: EstadoPedido, as: 'estadoAnterior' },
+      { model: EstadoPedido, as: 'estadoNuevo' },
+    ],
+  },
+];
 
 export interface ItemPedidoSolicitado {
   idProducto: number;
@@ -35,25 +65,13 @@ export type ResultadoCrearPedido =
 export type ResultadoCambiarEstado =
   | { estado: 'actualizado'; pedido: Pedido }
   | { estado: 'no-encontrado' }
+  | { estado: 'estado-no-encontrado'; estadoSolicitado: string }
   | {
       estado: 'transicion-invalida';
-      estadoActual: EstadoPedido;
-      estadoSolicitado: EstadoPedido;
+      estadoActual: string;
+      estadoSolicitado: string;
     }
   | { estado: 'inventario-no-disponible'; idProducto: number };
-
-const TRANSICIONES_VALIDAS: Record<EstadoPedido, EstadoPedido[]> = {
-  [EstadoPedido.PENDIENTE]: [
-    EstadoPedido.CONFIRMADO,
-    EstadoPedido.CANCELADO,
-  ],
-  [EstadoPedido.CONFIRMADO]: [
-    EstadoPedido.ENTREGADO,
-    EstadoPedido.CANCELADO,
-  ],
-  [EstadoPedido.ENTREGADO]: [],
-  [EstadoPedido.CANCELADO]: [],
-};
 
 interface LineaPedido {
   idProducto: number;
@@ -76,6 +94,10 @@ export class PedidoRepository {
     private readonly modeloDetalle: typeof DetallePedido,
     @Inject(getModelToken(HistorialEstadoPedido))
     private readonly modeloHistorial: typeof HistorialEstadoPedido,
+    @Inject(getModelToken(EstadoPedido))
+    private readonly modeloEstado: typeof EstadoPedido,
+    @Inject(getModelToken(TransicionEstadoPedido))
+    private readonly modeloTransicion: typeof TransicionEstadoPedido,
     private readonly repositorioProducto: ProductoRepository,
     private readonly servicioInventario: InventarioService,
   ) {}
@@ -157,6 +179,17 @@ export class PedidoRepository {
           } as const;
         }
 
+        const estadoInicial = await this.obtenerEstadoPorNombre(
+          ESTADO_INICIAL,
+          transaccion,
+        );
+
+        if (!estadoInicial) {
+          throw new Error(
+            `No existe el estado de pedido '${ESTADO_INICIAL}'. Ejecute las migraciones.`,
+          );
+        }
+
         const ahora = new Date();
         const pedido = await this.modeloPedido.create(
           {
@@ -164,7 +197,7 @@ export class PedidoRepository {
             nombreComprador: datos.nombreComprador,
             telefonoComprador: datos.telefonoComprador,
             total,
-            estado: EstadoPedido.PENDIENTE,
+            idEstadoPedido: estadoInicial.id,
             fechaPedido: ahora,
             fechaActualizacion: ahora,
           } as never,
@@ -182,8 +215,8 @@ export class PedidoRepository {
         await this.modeloHistorial.create(
           {
             idPedido: pedido.id,
-            estadoAnterior: null,
-            estadoNuevo: EstadoPedido.PENDIENTE,
+            idEstadoAnterior: null,
+            idEstadoNuevo: estadoInicial.id,
             idUsuario: null,
             fechaCambio: ahora,
           } as never,
@@ -216,6 +249,7 @@ export class PedidoRepository {
 
   async listarTodos(): Promise<Pedido[]> {
     return this.modeloPedido.findAll({
+      include: [INCLUIR_ESTADO],
       order: [
         ['fechaPedido', 'DESC'],
         ['id', 'DESC'],
@@ -225,13 +259,13 @@ export class PedidoRepository {
 
   async buscarDetallePorId(id: number): Promise<Pedido | null> {
     return this.modeloPedido.findByPk(id, {
-      include: [{ model: DetallePedido }, { model: HistorialEstadoPedido }],
+      include: INCLUIR_DETALLE_COMPLETO,
     });
   }
 
   async cambiarEstado(
     id: number,
-    nuevoEstado: EstadoPedido,
+    nombreEstadoSolicitado: string,
     idUsuario: number,
   ): Promise<ResultadoCambiarEstado> {
     const conexion = this.modeloPedido.sequelize;
@@ -250,17 +284,40 @@ export class PedidoRepository {
         return { estado: 'no-encontrado' } as const;
       }
 
-      const estadosPermitidos = TRANSICIONES_VALIDAS[pedido.estado] ?? [];
+      const estadoDestino = await this.obtenerEstadoPorNombre(
+        nombreEstadoSolicitado,
+        transaccion,
+      );
 
-      if (!estadosPermitidos.includes(nuevoEstado)) {
+      if (!estadoDestino) {
         return {
-          estado: 'transicion-invalida',
-          estadoActual: pedido.estado,
-          estadoSolicitado: nuevoEstado,
+          estado: 'estado-no-encontrado',
+          estadoSolicitado: nombreEstadoSolicitado,
         } as const;
       }
 
-      if (nuevoEstado === EstadoPedido.CANCELADO) {
+      const transicionPermitida = await this.modeloTransicion.count({
+        where: {
+          idEstadoOrigen: pedido.idEstadoPedido,
+          idEstadoDestino: estadoDestino.id,
+        },
+        transaction: transaccion,
+      });
+
+      if (transicionPermitida === 0) {
+        const estadoActual = await this.modeloEstado.findByPk(
+          pedido.idEstadoPedido,
+          { transaction: transaccion },
+        );
+
+        return {
+          estado: 'transicion-invalida',
+          estadoActual: estadoActual?.nombre ?? String(pedido.idEstadoPedido),
+          estadoSolicitado: estadoDestino.nombre,
+        } as const;
+      }
+
+      if (estadoDestino.nombre === ESTADO_CANCELADO) {
         const detalles = await this.modeloDetalle.findAll({
           where: { idPedido: id },
           transaction: transaccion,
@@ -282,19 +339,19 @@ export class PedidoRepository {
         }
       }
 
-      const estadoAnterior = pedido.estado;
+      const idEstadoAnterior = pedido.idEstadoPedido;
       const ahora = new Date();
 
       await pedido.update(
-        { estado: nuevoEstado, fechaActualizacion: ahora } as never,
+        { idEstadoPedido: estadoDestino.id, fechaActualizacion: ahora } as never,
         { transaction: transaccion },
       );
 
       await this.modeloHistorial.create(
         {
           idPedido: pedido.id,
-          estadoAnterior,
-          estadoNuevo: nuevoEstado,
+          idEstadoAnterior,
+          idEstadoNuevo: estadoDestino.id,
           idUsuario,
           fechaCambio: ahora,
         } as never,
@@ -302,7 +359,7 @@ export class PedidoRepository {
       );
 
       const actualizado = await this.modeloPedido.findByPk(id, {
-        include: [{ model: DetallePedido }, { model: HistorialEstadoPedido }],
+        include: INCLUIR_DETALLE_COMPLETO,
         transaction: transaccion,
       });
 
@@ -320,7 +377,17 @@ export class PedidoRepository {
   ): Promise<Pedido | null> {
     return this.modeloPedido.findOne({
       where: { codigoSolicitud },
-      include: [{ model: DetallePedido }],
+      include: [INCLUIR_ESTADO, { model: DetallePedido }],
+      transaction: transaccion,
+    });
+  }
+
+  private async obtenerEstadoPorNombre(
+    nombre: string,
+    transaccion?: Transaction,
+  ): Promise<EstadoPedido | null> {
+    return this.modeloEstado.findOne({
+      where: { nombre },
       transaction: transaccion,
     });
   }

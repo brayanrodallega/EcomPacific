@@ -23,16 +23,21 @@ describe('CambiarEstadoPedidoDto', () => {
     },
   );
 
-  it('rechaza volver a pendiente', async () => {
-    const dto = crearDto({ estado: 'pendiente' });
+  it('normaliza espacios y mayúsculas', async () => {
+    const dto = crearDto({ estado: '  Confirmado ' });
 
-    const errores = await validate(dto, OPCIONES_VALIDACION);
-
-    expect(errores.length).toBeGreaterThan(0);
+    await expect(validate(dto, OPCIONES_VALIDACION)).resolves.toHaveLength(0);
+    expect(dto.estado).toBe('confirmado');
   });
 
-  it('rechaza un estado inexistente', async () => {
-    const dto = crearDto({ estado: 'enviado' });
+  it.each([
+    ['vacío', ''],
+    ['solo espacios', '   '],
+    ['numérico', 2],
+    ['booleano', true],
+    ['más de 50 caracteres', 'a'.repeat(51)],
+  ])('rechaza un estado %s', async (_caso, estado) => {
+    const dto = crearDto({ estado });
 
     const errores = await validate(dto, OPCIONES_VALIDACION);
 
