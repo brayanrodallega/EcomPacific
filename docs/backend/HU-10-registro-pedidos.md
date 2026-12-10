@@ -22,7 +22,11 @@ no bloquear el backend, esta rama incluye el esquema mínimo que HU-10 necesita:
 
 - Entidades Sequelize: `Pedido`, `DetallePedido`, `HistorialEstadoPedido`.
 - Migración versionada: `backend/src/migrations/20261209000000-create-pedidos.js`.
-- Script explícito: `database/HU-10-pedidos/esquema_pedidos.sql`.
+- El esquema se crea solo con las migraciones. El script
+  `database/HU-10-pedidos/esquema_pedidos.sql` que se agregó al principio se
+  retiró: duplicaba la migración fuera de la carpeta del backend, y dos
+  definiciones del mismo esquema se desincronizan en cuanto una de ellas
+  cambia.
 - En desarrollo, `synchronize` sigue creando las tablas al iniciar; en
   producción el esquema se aplica con `npm run db:migrate`.
 - Cuando se integre #133, hay que comparar columnas y ajustar lo que difiera.
@@ -30,13 +34,41 @@ no bloquear el backend, esta rama incluye el esquema mínimo que HU-10 necesita:
 La migración crea las tres tablas con sus llaves foráneas:
 
 - `detalle_pedido.idPedido` → `pedido.idPedido` (`ON DELETE CASCADE`).
-- `detalle_pedido.idProducto` → `producto.idProducto`.
+- `detalle_pedido.idProducto` → `producto.idProducto` (`ON UPDATE RESTRICT`,
+  `ON DELETE RESTRICT`; ver la corrección más abajo).
 - `historial_estado_pedido.idPedido` → `pedido.idPedido` (`ON DELETE CASCADE`).
 - `historial_estado_pedido.idUsuario` → `usuarios.id` (`ON DELETE SET NULL`).
 
 Es idempotente: si una tabla ya existe (por ejemplo, porque `synchronize` la creó
 en desarrollo), la omite. Se validó en una base limpia con
 `npx sequelize-cli db:migrate`, y su `down()` revierte las tres tablas.
+
+### Corrección: la línea del pedido no sigue los cambios del producto
+
+La migración original creó `detalle_pedido.idProducto → producto.idProducto`
+con `ON UPDATE CASCADE`. Eso contradice la regla de protección del historial:
+una línea de pedido guarda su propia copia de `nombreProducto` y
+`precioUnitario`, y la referencia al producto no debe cambiar en cascada.
+
+La migración `20261211000000-detalle-pedido-producto-restrict.js` reemplaza esa
+llave por `fk_detalle_pedido_producto` con `ON UPDATE RESTRICT` y
+`ON DELETE RESTRICT`. Busca la llave anterior por columna, porque su nombre lo
+genera MySQL (`detalle_pedido_ibfk_2`) y puede variar entre bases. Su `down()`
+vuelve a `ON UPDATE CASCADE`.
+
+Verificación en una base limpia:
+
+| # | Caso | Esperado | Obtenido |
+| ---: | --- | --- | --- |
+| 1 | Llave tras migrar | `RESTRICT` / `RESTRICT` | `RESTRICT` / `RESTRICT` ✅ |
+| 2 | Llave tras `db:migrate:undo` | `CASCADE` al actualizar | `CASCADE` ✅ |
+| 3 | Llave tras migrar otra vez | `RESTRICT` / `RESTRICT` | `RESTRICT` / `RESTRICT` ✅ |
+| 4 | Cambiar el id de un producto con pedidos | Rechazado | Rechazado por `fk_detalle_pedido_producto` ✅ |
+| 5 | Borrar un producto con pedidos | Rechazado | Rechazado ✅ |
+| 6 | Editar nombre y precio de ese producto | Permitido | Permitido ✅ |
+
+La API no cambia: los productos nunca cambian de id y no se borran (se
+desactivan con `activo = false`).
 
 ## Reutilización de módulos
 
