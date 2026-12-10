@@ -7,9 +7,11 @@ import {
 import {
   DatosActualizarInventario,
   DatosActualizarProducto,
+  FiltrosCatalogoProductos,
   ProductoRepository,
 } from '../repositories/producto.repository';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
+import { FiltrosCatalogoDto } from '../dto/filtros-catalogo.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
 import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
@@ -25,8 +27,16 @@ export class ProductosService {
     private readonly servicioCategorias: CategoriasService,
   ) {}
 
-  async obtenerTodos(): Promise<ProductoRespuestaDto[]> {
-    const productos = await this.repositorioProducto.obtenerTodosActivos();
+  async obtenerTodos(
+    filtros: FiltrosCatalogoDto = {},
+  ): Promise<ProductoRespuestaDto[]> {
+    const filtrosLimpios: FiltrosCatalogoProductos = {
+      buscar: filtros.buscar,
+      idCategoria: filtros.idCategoria,
+    };
+
+    const productos =
+      await this.repositorioProducto.obtenerTodosActivos(filtrosLimpios);
     return ProductoRespuestaDto.desdeArreglo(productos);
   }
 
