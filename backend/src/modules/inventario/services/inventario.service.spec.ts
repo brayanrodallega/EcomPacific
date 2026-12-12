@@ -164,4 +164,24 @@ describe('InventarioService.restituir', () => {
     });
     expect(actualizarCantidad).not.toHaveBeenCalled();
   });
+
+  it('no restituye nada si a un producto le falta el inventario', async () => {
+    const { servicio, actualizarCantidad } = crearServicio([
+      crearInventario(1, 1, 10),
+    ]);
+
+    const resultado = await servicio.restituir(
+      [
+        { idProducto: 1, cantidad: 2 },
+        { idProducto: 2, cantidad: 1 },
+      ],
+      transaccion,
+    );
+
+    expect(resultado).toEqual({
+      estado: 'inventario-no-disponible',
+      idProducto: 2,
+    });
+    expect(actualizarCantidad).not.toHaveBeenCalled();
+  });
 });

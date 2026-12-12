@@ -83,15 +83,25 @@ export class InventarioService {
       true,
     );
 
-    for (const idProducto of idsProductos) {
-      const inventario = inventarios.find(
-        (registro) => registro.idProducto === idProducto,
-      );
+    const inventariosPorProducto = new Map<number, Inventario>();
 
-      if (!inventario) {
+    for (const inventario of inventarios) {
+      if (!inventariosPorProducto.has(inventario.idProducto)) {
+        inventariosPorProducto.set(inventario.idProducto, inventario);
+      }
+    }
+
+    // Se valida el inventario de todos los productos antes de escribir: si a
+    // alguno le falta el registro, no se restituye nada y la transaccion no
+    // queda con devoluciones parciales.
+    for (const idProducto of idsProductos) {
+      if (!inventariosPorProducto.has(idProducto)) {
         return { estado: 'inventario-no-disponible', idProducto };
       }
+    }
 
+    for (const idProducto of idsProductos) {
+      const inventario = inventariosPorProducto.get(idProducto) as Inventario;
       const cantidad = cantidades.get(idProducto) ?? 0;
 
       await this.repositorioInventario.actualizarCantidad(

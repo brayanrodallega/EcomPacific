@@ -160,6 +160,12 @@ válidas.
   producto, que es el mismo orden que usa la creación para descontar.
 - Si un producto del pedido ya no tiene fila de inventario, la cancelación
   responde `409` y no se aplica ningún cambio.
+- Antes de escribir, se valida que todos los productos del pedido tengan fila
+  de inventario. Si a alguno le falta, la cancelación responde `409` y no se
+  restituye ninguna línea, aunque las demás sí tengan inventario.
+- La restitución, el cambio de estado y la auditoría corren en la misma
+  transacción: si una escritura falla, la transacción se revierte completa y no
+  quedan devoluciones parciales ni cambios en el pedido o el historial.
 
 ## Errores
 
@@ -183,6 +189,7 @@ npm test -- --runInBand
 PASS src/modules/productos/dto/actualizar-producto.dto.spec.ts
 PASS src/modules/pedidos/dto/cambiar-estado-pedido.dto.spec.ts
 PASS src/modules/inventario/services/inventario.service.spec.ts
+PASS src/modules/pedidos/repositories/pedido.repository.cambiar-estado.spec.ts
 PASS src/modules/pedidos/services/pedidos.service.spec.ts
 PASS src/modules/pedidos/dto/crear-pedido.dto.spec.ts
 PASS src/modules/productos/services/productos.service.spec.ts
@@ -190,8 +197,8 @@ PASS src/modules/productos/dto/actualizar-existencias.dto.spec.ts
 PASS src/modules/productos/dto/actualizar-visibilidad.dto.spec.ts
 PASS src/modules/productos/dto/producto-respuesta.dto.spec.ts
 
-Test Suites: 9 passed, 9 total
-Tests:       96 passed, 96 total
+Test Suites: 10 passed, 10 total
+Tests:       99 passed, 99 total
 ```
 
 Pruebas nuevas de HU-12:
@@ -207,7 +214,11 @@ Pruebas nuevas de HU-12:
 - Productos: crear o editar con una categoría inexistente responde `400` sin
   escribir en la base (la validación pasa por `CategoriasService`).
 - Inventario: `restituir` devuelve la cantidad al almacén, agrupa las líneas del
-  mismo producto y rechaza la operación si el producto no tiene inventario.
+  mismo producto, rechaza la operación si el producto no tiene inventario y no
+  escribe ninguna devolución si a un producto del lote le falta el inventario.
+- Repositorio: al cancelar un pedido con dos productos, si falta el inventario
+  del segundo no se actualiza el stock, ni el pedido, ni el historial; con
+  inventario para ambos se restituye cada línea y se registra el cambio.
 
 ## Pruebas manuales contra la API
 
