@@ -72,7 +72,7 @@ export class PedidoRepository {
     }
 
     try {
-      return await conexion.transaction(async (transaccion) => {
+      const resultado = await conexion.transaction(async (transaccion) => {
         const idsProductos = [
           ...new Set(datos.items.map((item) => item.idProducto)),
         ].sort((a, b) => a - b);
@@ -178,6 +178,22 @@ export class PedidoRepository {
 
         return { estado: 'creado', pedido: creado } as const;
       });
+
+      if (resultado.estado === 'creado') {
+        return resultado;
+      }
+
+      // Si otra solicitud con el mismo codigo gano la carrera, la reserva de
+      // stock pudo fallar antes de llegar a la insercion. Se vuelve a consultar
+      // fuera de la transaccion para devolver el pedido ya creado.
+      const concurrente = await this.buscarPorCodigoSolicitud(
+        datos.codigoSolicitud,
+      );
+      if (concurrente) {
+        return { estado: 'existente', pedido: concurrente };
+      }
+
+      return resultado;
     } catch (error) {
       if (error instanceof UniqueConstraintError) {
         const existenteTrasConflicto = await this.buscarPorCodigoSolicitud(

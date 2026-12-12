@@ -167,11 +167,15 @@ No incluye `nombreComprador` ni `telefonoComprador`.
   `estadoAnterior = null`.
 - **Idempotencia:** `codigoSolicitud` es único. Un reintento con el mismo código
   devuelve el pedido existente sin crear otro ni descontar stock otra vez. Si
-  dos solicitudes iguales llegan a la vez, el índice único decide y la que
-  pierde devuelve el pedido ya creado.
+  dos solicitudes iguales llegan a la vez, la que pierde devuelve el pedido ya
+  creado. La comprobación se repite fuera de la transacción, porque la que
+  pierde puede fallar antes por stock: al no quedar unidades, su reserva
+  devuelve `stock-insuficiente` y solo después llega a la consulta del código.
 - **Concurrencia:** los productos e inventarios se leen con
   `SELECT ... FOR UPDATE`, así que dos compradores que disputan la última
-  unidad no generan sobreventa; el segundo recibe `409`.
+  unidad no generan sobreventa; el segundo recibe `409`. Ese `409` se mantiene
+  cuando el código es distinto; si el código es el mismo, se responde con el
+  pedido existente y no se descuenta de nuevo.
 - No se exponen datos de contacto en la respuesta.
 
 ## Errores
@@ -193,17 +197,18 @@ npm test -- --runInBand
 ```text
 PASS src/modules/inventario/services/inventario.service.spec.ts
 PASS src/modules/pedidos/dto/crear-pedido.dto.spec.ts
+PASS src/modules/pedidos/repositories/pedido.repository.spec.ts
 PASS src/modules/pedidos/services/pedidos.service.spec.ts
 PASS src/modules/productos/dto/producto-respuesta.dto.spec.ts
 PASS src/modules/productos/dto/actualizar-existencias.dto.spec.ts
 PASS src/modules/productos/dto/actualizar-visibilidad.dto.spec.ts
 PASS src/modules/productos/services/productos.service.spec.ts
 
-Test Suites: 7 passed, 7 total
-Tests:       52 passed, 52 total
+Test Suites: 8 passed, 8 total
+Tests:       56 passed, 56 total
 ```
 
-Para HU-10 se cubren 27 pruebas:
+Para HU-10 se cubren 31 pruebas:
 
 - DTO: pedido válido, cadenas numéricas, sin productos, cantidad cero,
   negativa, decimal, vacía, con espacios o booleana, producto inválido, nombre y
@@ -212,6 +217,12 @@ Para HU-10 se cubren 27 pruebas:
 - Servicio de pedidos: creación correcta, respuesta sin contacto, generación y
   reutilización del código de solicitud, reintento idempotente, producto
   repetido, producto inexistente, producto inactivo y stock insuficiente.
+- Repositorio de pedidos: dos solicitudes simultáneas con el mismo código
+  reciben la misma respuesta (la primera `creado` y la segunda `existente`),
+  generan un solo pedido y descuentan una sola unidad; una solicitud concurrente
+  que falla por stock devuelve el pedido existente sin insertar ni descontar, y
+  el `409` se mantiene cuando no hay una solicitud concurrente con el mismo
+  código.
 - Servicio de inventario: descuento en un almacén, reparto entre almacenes,
   rechazo sin descontar cuando falta stock, suma de líneas del mismo producto y
   producto sin inventario.
