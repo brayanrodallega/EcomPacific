@@ -116,3 +116,72 @@ describe('InventarioService.reservar', () => {
     expect(actualizarCantidad).not.toHaveBeenCalled();
   });
 });
+
+describe('InventarioService.restituir', () => {
+  it('devuelve la cantidad al almacén del producto', async () => {
+    const { servicio, actualizarCantidad } = crearServicio([
+      crearInventario(1, 1, 10),
+    ]);
+
+    const resultado = await servicio.restituir(
+      [{ idProducto: 1, cantidad: 2 }],
+      transaccion,
+    );
+
+    expect(resultado).toEqual({ estado: 'restituido' });
+    expect(actualizarCantidad).toHaveBeenCalledWith(1, 12, transaccion);
+  });
+
+  it('agrupa las líneas del mismo producto antes de restituir', async () => {
+    const { servicio, actualizarCantidad } = crearServicio([
+      crearInventario(1, 1, 10),
+    ]);
+
+    const resultado = await servicio.restituir(
+      [
+        { idProducto: 1, cantidad: 2 },
+        { idProducto: 1, cantidad: 3 },
+      ],
+      transaccion,
+    );
+
+    expect(resultado).toEqual({ estado: 'restituido' });
+    expect(actualizarCantidad).toHaveBeenCalledTimes(1);
+    expect(actualizarCantidad).toHaveBeenCalledWith(1, 15, transaccion);
+  });
+
+  it('rechaza la restitución cuando el producto no tiene inventario', async () => {
+    const { servicio, actualizarCantidad } = crearServicio([]);
+
+    const resultado = await servicio.restituir(
+      [{ idProducto: 9, cantidad: 1 }],
+      transaccion,
+    );
+
+    expect(resultado).toEqual({
+      estado: 'inventario-no-disponible',
+      idProducto: 9,
+    });
+    expect(actualizarCantidad).not.toHaveBeenCalled();
+  });
+
+  it('no restituye nada si a un producto le falta el inventario', async () => {
+    const { servicio, actualizarCantidad } = crearServicio([
+      crearInventario(1, 1, 10),
+    ]);
+
+    const resultado = await servicio.restituir(
+      [
+        { idProducto: 1, cantidad: 2 },
+        { idProducto: 2, cantidad: 1 },
+      ],
+      transaccion,
+    );
+
+    expect(resultado).toEqual({
+      estado: 'inventario-no-disponible',
+      idProducto: 2,
+    });
+    expect(actualizarCantidad).not.toHaveBeenCalled();
+  });
+});

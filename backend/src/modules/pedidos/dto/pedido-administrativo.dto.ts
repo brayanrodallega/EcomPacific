@@ -2,17 +2,16 @@ import { ApiProperty } from '@nestjs/swagger';
 import { DetallePedidoRespuestaDto } from './pedido-creado-respuesta.dto';
 import { Pedido } from '../entities/pedido.entity';
 import { HistorialEstadoPedido } from '../entities/historial-estado-pedido.entity';
-import { EstadoPedido } from '../enums/estado-pedido.enum';
 
 export class HistorialPedidoRespuestaDto {
   @ApiProperty({
-    example: EstadoPedido.PENDIENTE,
+    example: 'pendiente',
     description: 'Estado anterior; null cuando se creó el pedido',
     nullable: true,
   })
   estadoAnterior: string | null;
 
-  @ApiProperty({ example: EstadoPedido.CONFIRMADO })
+  @ApiProperty({ example: 'confirmado' })
   estadoNuevo: string;
 
   @ApiProperty({
@@ -26,8 +25,8 @@ export class HistorialPedidoRespuestaDto {
   fechaCambio: Date;
 
   constructor(historial: HistorialEstadoPedido) {
-    this.estadoAnterior = historial.estadoAnterior;
-    this.estadoNuevo = historial.estadoNuevo;
+    this.estadoAnterior = historial.estadoAnterior?.nombre ?? null;
+    this.estadoNuevo = historial.estadoNuevo?.nombre ?? '';
     this.idUsuario = historial.idUsuario;
     this.fechaCambio = historial.fechaCambio;
   }
@@ -49,8 +48,8 @@ export class PedidoAdministrativoDto {
   @ApiProperty({ example: 480000 })
   total: number;
 
-  @ApiProperty({ enum: EstadoPedido, example: EstadoPedido.PENDIENTE })
-  estado: EstadoPedido;
+  @ApiProperty({ example: 'pendiente', description: 'Nombre del estado actual' })
+  estado: string;
 
   @ApiProperty({ example: '2026-12-09T15:00:00.000Z' })
   fechaPedido: Date;
@@ -64,7 +63,7 @@ export class PedidoAdministrativoDto {
     this.nombreComprador = pedido.nombreComprador;
     this.telefonoComprador = pedido.telefonoComprador;
     this.total = Number(pedido.total);
-    this.estado = pedido.estado;
+    this.estado = pedido.estado?.nombre ?? '';
     this.fechaPedido = pedido.fechaPedido;
     this.fechaActualizacion = pedido.fechaActualizacion;
   }
@@ -80,8 +79,22 @@ export class PedidoDetalleAdministrativoDto extends PedidoAdministrativoDto {
   })
   historial: HistorialPedidoRespuestaDto[];
 
+  @ApiProperty({
+    type: [String],
+    example: ['confirmado', 'cancelado'],
+    description:
+      'Estados a los que puede pasar el pedido desde su estado actual; vacío si el estado es final',
+  })
+  transicionesDisponibles: string[];
+
   constructor(pedido: Pedido) {
     super(pedido);
+    this.transicionesDisponibles = [
+      ...(pedido.estado?.transicionesSalientes || []),
+    ]
+      .filter((transicion) => transicion.estadoDestino)
+      .sort((a, b) => a.idEstadoDestino - b.idEstadoDestino)
+      .map((transicion) => transicion.estadoDestino!.nombre);
     this.detalles = (pedido.detalles || []).map(
       (detalle) => new DetallePedidoRespuestaDto(detalle),
     );

@@ -51,8 +51,6 @@ export class ProductoRepository {
     private readonly modeloProducto: typeof Producto,
     @Inject(getModelToken(Inventario))
     private readonly modeloInventario: typeof Inventario,
-    @Inject(getModelToken(Categoria))
-    private readonly modeloCategoria: typeof Categoria,
   ) {}
 
   async obtenerTodosActivos(): Promise<Producto[]> {
@@ -103,20 +101,6 @@ export class ProductoRepository {
       attributes: ['id', 'nombre', 'precio', 'activo'],
       order: [['id', 'DESC']],
     });
-  }
-
-  async obtenerCategorias(): Promise<Categoria[]> {
-    return this.modeloCategoria.findAll({
-      attributes: ['id', 'nombre'],
-      order: [['nombre', 'ASC'], ['id', 'ASC']],
-    });
-  }
-
-  async categoriaExiste(idCategoria: number): Promise<boolean> {
-    const total = await this.modeloCategoria.count({
-      where: { id: idCategoria },
-    });
-    return total > 0;
   }
 
   async crearConInventario(

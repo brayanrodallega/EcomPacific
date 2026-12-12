@@ -11,7 +11,10 @@ import {
   IsUrl,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
+
+const SoloSiSeEnvia = () => ValidateIf((_objeto, valor) => valor !== undefined);
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -94,7 +97,7 @@ export class CrearProductoDto {
     description: 'Indica si el producto queda visible en el catálogo',
     default: true,
   })
-  @IsOptional()
+  @SoloSiSeEnvia()
   @IsBoolean({ message: 'El campo activo debe ser verdadero o falso' })
   activo?: boolean;
 
@@ -112,7 +115,7 @@ export class CrearProductoDto {
     description: 'Stock mínimo de inventario (entero ≥ 0)',
     default: 0,
   })
-  @IsOptional()
+  @SoloSiSeEnvia()
   @Type(() => Number)
   @IsInt({ message: 'El stock mínimo debe ser un número entero' })
   @Min(0, { message: 'El stock mínimo no puede ser negativo' })
@@ -123,7 +126,7 @@ export class CrearProductoDto {
     description: 'Identificador del almacén donde se ubica el inventario',
     default: 1,
   })
-  @IsOptional()
+  @SoloSiSeEnvia()
   @Type(() => Number)
   @IsInt({ message: 'El almacén debe ser un número entero' })
   @Min(1, { message: 'El almacén debe ser un identificador válido' })

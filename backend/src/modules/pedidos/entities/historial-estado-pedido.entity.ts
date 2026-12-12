@@ -11,6 +11,7 @@ import {
   BelongsTo,
 } from 'sequelize-typescript';
 import { Pedido } from './pedido.entity';
+import { EstadoPedido } from './estado-pedido.entity';
 
 @Table({
   tableName: 'historial_estado_pedido',
@@ -27,13 +28,21 @@ export class HistorialEstadoPedido extends Model {
   @Column({ field: 'idPedido', type: DataType.INTEGER })
   declare idPedido: number;
 
+  @ForeignKey(() => EstadoPedido)
   @AllowNull(true)
-  @Column({ field: 'estadoAnterior', type: DataType.STRING(20) })
-  declare estadoAnterior: string | null;
+  @Column({ field: 'idEstadoAnterior', type: DataType.INTEGER })
+  declare idEstadoAnterior: number | null;
 
+  @ForeignKey(() => EstadoPedido)
   @AllowNull(false)
-  @Column({ field: 'estadoNuevo', type: DataType.STRING(20) })
-  declare estadoNuevo: string;
+  @Column({ field: 'idEstadoNuevo', type: DataType.INTEGER })
+  declare idEstadoNuevo: number;
+
+  @BelongsTo(() => EstadoPedido, 'idEstadoAnterior')
+  declare estadoAnterior?: EstadoPedido | null;
+
+  @BelongsTo(() => EstadoPedido, 'idEstadoNuevo')
+  declare estadoNuevo?: EstadoPedido;
 
   @AllowNull(true)
   @Column({ field: 'idUsuario', type: DataType.INTEGER })

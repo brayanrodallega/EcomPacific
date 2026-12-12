@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Pedido } from '../entities/pedido.entity';
 import { DetallePedido } from '../entities/detalle-pedido.entity';
-import { EstadoPedido } from '../enums/estado-pedido.enum';
 
 export class DetallePedidoRespuestaDto {
   @ApiProperty({ example: 1 })
@@ -35,8 +34,8 @@ export class PedidoCreadoRespuestaDto {
   @ApiProperty({ example: '3f1c2b4a-5d6e-4f70-8a91-2b3c4d5e6f70' })
   codigoSolicitud: string;
 
-  @ApiProperty({ enum: EstadoPedido, example: EstadoPedido.PENDIENTE })
-  estado: EstadoPedido;
+  @ApiProperty({ example: 'pendiente', description: 'Nombre del estado actual' })
+  estado: string;
 
   @ApiProperty({ example: 480000 })
   total: number;
@@ -50,7 +49,7 @@ export class PedidoCreadoRespuestaDto {
   constructor(pedido: Pedido) {
     this.id = pedido.id;
     this.codigoSolicitud = pedido.codigoSolicitud;
-    this.estado = pedido.estado;
+    this.estado = pedido.estado?.nombre ?? '';
     this.total = Number(pedido.total);
     this.fechaPedido = pedido.fechaPedido;
     this.detalles = (pedido.detalles || []).map(
