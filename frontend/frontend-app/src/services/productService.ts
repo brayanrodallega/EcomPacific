@@ -16,15 +16,17 @@ const demoProducts: Product[] = [
   { id: 'demo-08', name: 'Espejo Horizonte', category: 'Decoración', price: 379000, available: true, availableQuantity: 5, description: 'Una pieza sencilla que aporta luz y amplitud a cualquier espacio.', image: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=900&q=85', imageAlt: 'Espejo decorativo en habitación de tonos neutros' },
 ]
 
-type ApiProduct = { id: number; nombre: string; imagenUrl: string | null; precio: number; disponible: boolean; cantidadDisponible?: number; descripcion?: string | null; categoria?: string | null }
+type ApiProduct = { id: number; nombre: string; imagenUrl: string | null; precio: number; disponible: boolean; activo?: boolean; cantidadDisponible?: number; descripcion?: string | null; categoria?: string | null }
 function toProduct(data: ApiProduct): Product {
   const stock = data.cantidadDisponible
   const availableQuantity = typeof stock === 'number' && Number.isSafeInteger(stock) && stock > 0 ? stock : 0
-  return { id: String(data.id), name: data.nombre, category: data.categoria ?? 'Productos', price: Number(data.precio), available: data.disponible === true, availableQuantity, description: data.descripcion ?? 'Este producto no cuenta con una descripción.', image: data.imagenUrl ?? '', imageAlt: data.nombre }
+  return { id: String(data.id), active: data.activo !== false, name: data.nombre, category: data.categoria ?? 'Productos', price: Number(data.precio), available: data.disponible === true, availableQuantity, description: data.descripcion ?? 'Este producto no cuenta con una descripción.', image: data.imagenUrl ?? '', imageAlt: data.nombre }
 }
 export async function getProducts(): Promise<Product[]> {
   if (isDemo) return demoProducts
-  return (await api<ApiProduct[]>('/productos')).map(toProduct)
+  // The public endpoint should already omit inactive items. Keep this guard for
+  // API responses that include the visibility flag so those never enter the catalog.
+  return (await api<ApiProduct[]>('/productos')).filter(product => product.activo !== false).map(toProduct)
 }
 export async function getProduct(id: string, signal?: AbortSignal): Promise<Product | undefined> {
   if (isDemo) return demoProducts.find((item) => item.id === id)
