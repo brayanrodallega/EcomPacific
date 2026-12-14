@@ -115,7 +115,7 @@ export class ProductosController {
   @ApiResponse({ status: 404, description: 'Producto no encontrado' })
   @ApiResponse({
     status: 409,
-    description: 'El producto no tiene un registro de inventario asociado',
+    description: 'Inventario inexistente o desactualizado desde la lectura',
   })
   async ajustarExistencias(
     @Param('id', ParseIntPipe) id: number,
@@ -162,6 +162,7 @@ export class ProductosController {
   @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
   @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
   @ApiResponse({ status: 404, description: 'Producto no encontrado' })
+  @ApiResponse({ status: 409, description: 'Las existencias cambiaron desde la lectura' })
   async actualizar(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ActualizarProductoDto,

@@ -16,7 +16,7 @@ export type AdminProductDetail = AdminProduct & {
   idCategoria: number | null
   cantidadDisponible: number
 }
-export type ProductChanges = Partial<Pick<NewProduct, 'nombre' | 'descripcion' | 'idCategoria' | 'imagenUrl' | 'precio' | 'activo' | 'cantidadDisponible'> & { marca: string }>
+export type ProductChanges = Partial<Pick<NewProduct, 'nombre' | 'descripcion' | 'idCategoria' | 'imagenUrl' | 'precio' | 'activo' | 'cantidadDisponible'> & { marca: string; cantidadDisponibleEsperada: number }>
 type CreatedProduct = Pick<AdminProduct, 'id' | 'nombre' | 'precio'>
 
 const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')

@@ -234,3 +234,24 @@ La autenticación administrativa cumple lo pedido:
 - Las operaciones administrativas quedan bloqueadas sin sesión (`401`) y sin el rol adecuado (`403`).
 - El cierre de sesión revoca el refresh token y la expiración de tokens está documentada y probada.
 - El catálogo público sigue disponible sin autenticación.
+
+## Aprovisionamiento inicial en el entorno de entrega
+
+Ejecutar las migraciones antes del alta. No usar seeders de demostración, cuentas conocidas ni SQL de `database/qa` en producción. No hay un endpoint público de registro administrativo.
+
+Desde una terminal privada con acceso a la red del backend en Railway, verificar el entorno y el nombre de la base. La sesión debe tener inyectadas las variables del servicio `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME`. Usar la red privada, o, si está autorizado el acceso externo, habilitar TLS verificado configurando `DB_SSL_CA_BASE64` con una CA de confianza. No se debe usar un túnel público sin TLS.
+
+Desde `backend`, en Bash, sustituir los tres argumentos no secretos por los valores verificados:
+
+```bash
+(
+  set +x
+  read -r -s -p 'Contraseña nueva del administrador: ' ADMIN_PASSWORD &&
+    printf '%s' "$ADMIN_PASSWORD" |
+      node scripts/provision-initial-admin.cjs 'NOMBRE_BASE_VERIFICADO' 'CORREO_ADMIN' 'Nombre del administrador'
+)
+```
+
+Generar una contraseña única de 16 a 72 bytes y guardarla en el gestor autorizado. La contraseña entra por stdin, no como argumento, archivo o variable persistente del servicio. El script usa bcrypt, comprueba la base elegida y serializa el alta inicial. Si ya existe un administrador o ese correo está registrado, rechaza la operación sin cambiar la cuenta. La recuperación o rotación posterior es una operación separada. No ejecutar automáticamente durante build/start.
+
+Comprobar por HTTPS el acceso al panel y verificar que una ventana sin sesión no puede entrar. No copiar credenciales, hashes, tokens ni cabeceras a GitHub o a las capturas.

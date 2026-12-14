@@ -190,7 +190,10 @@ function ProductForm({ initial, productId }: { initial: ProductFormValues; produ
       if (changed('imagenUrl')) changes.imagenUrl = imagenUrl
       if (changed('precio')) changes.precio = precio
       if (changed('idCategoria')) changes.idCategoria = idCategoria
-      if (cantidadDisponible !== Number(initial.stock)) changes.cantidadDisponible = cantidadDisponible
+      if (cantidadDisponible !== Number(initial.stock)) {
+        changes.cantidadDisponible = cantidadDisponible
+        changes.cantidadDisponibleEsperada = Number(initial.stock)
+      }
       if (form.activo !== initial.activo) changes.activo = form.activo
       if (!Object.keys(changes).length) { setError('No hay cambios para guardar.'); return }
       if (changes.activo !== undefined) {

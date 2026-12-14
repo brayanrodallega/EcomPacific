@@ -9,10 +9,13 @@ import {
   IsPositive,
   IsString,
   IsUrl,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
+
+import { normalizarCantidad } from './actualizar-existencias.dto';
 
 const SoloSiSeEnvia = () => ValidateIf((_objeto, valor) => valor !== undefined);
 
@@ -105,8 +108,9 @@ export class CrearProductoDto {
     example: 10,
     description: 'Cantidad de unidades disponibles en inventario (entero ≥ 0)',
   })
-  @Type(() => Number)
+  @Transform(({ value }) => normalizarCantidad(value))
   @IsInt({ message: 'Las existencias deben ser un número entero' })
+  @Max(2147483647)
   @Min(0, { message: 'Las existencias no pueden ser negativas' })
   cantidadDisponible: number;
 

@@ -45,7 +45,8 @@ export class ProductoAdministrativoDto extends ProductoDetalleRespuestaDto {
   constructor(producto: Producto) {
     super(producto);
 
-    const inventario = producto.inventarios?.[0];
+    const inventario = producto.inventarios?.reduce((primero, fila) =>
+      fila.id < primero.id ? fila : primero, producto.inventarios[0]);
 
     this.activo = Boolean(producto.activo);
     this.marca = producto.marca ?? null;

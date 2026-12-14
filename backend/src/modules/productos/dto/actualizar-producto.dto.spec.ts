@@ -52,6 +52,11 @@ describe('ActualizarProductoDto', () => {
     },
   );
 
+  it('requiere existencias originales solo si se ajusta la cantidad', async () => {
+    await expect(validarActualizacion({ cantidadDisponible: 4 })).rejects.toThrow();
+    await expect(validarActualizacion({ cantidadDisponible: 4, cantidadDisponibleEsperada: 3 })).resolves.toMatchObject({ cantidadDisponibleEsperada: 3 });
+  });
+
   it('acepta una edición parcial sin los demás campos', async () => {
     const dto = await validarActualizacion({ precio: '255000' });
 
