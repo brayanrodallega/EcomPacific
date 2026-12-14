@@ -86,9 +86,10 @@ describe('ProductosService.ajustarExistencias', () => {
 
     const resultado = await servicio.ajustarExistencias(1, {
       cantidadDisponible: 0,
+      cantidadDisponibleEsperada: 15,
     });
 
-    expect(actualizarExistencias).toHaveBeenCalledWith(1, 0);
+    expect(actualizarExistencias).toHaveBeenCalledWith(1, 0, 15);
     expect(resultado.cantidadDisponible).toBe(0);
     expect(resultado.activo).toBe(true);
     expect(resultado.precio).toBe(240000);
@@ -102,8 +103,16 @@ describe('ProductosService.ajustarExistencias', () => {
     const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     await expect(
-      servicio.ajustarExistencias(99, { cantidadDisponible: 5 }),
+      servicio.ajustarExistencias(99, { cantidadDisponible: 5, cantidadDisponibleEsperada: 15 }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rechaza un ajuste basado en existencias antiguas', async () => {
+    const actualizarExistencias = jest.fn().mockResolvedValue({ estado: 'existencias-desactualizadas' });
+    const servicio = new ProductosService({ actualizarExistencias } as unknown as ProductoRepository, {} as CategoriasService);
+    await expect(servicio.ajustarExistencias(1, {
+      cantidadDisponible: 20, cantidadDisponibleEsperada: 15,
+    })).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('lanza ConflictException cuando el producto no tiene inventario', async () => {
@@ -114,7 +123,7 @@ describe('ProductosService.ajustarExistencias', () => {
     const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     await expect(
-      servicio.ajustarExistencias(1, { cantidadDisponible: 5 }),
+      servicio.ajustarExistencias(1, { cantidadDisponible: 5, cantidadDisponibleEsperada: 15 }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });

@@ -23,13 +23,15 @@ PATCH /api/productos/:id/existencias
 
 | Campo | Tipo | Obligatorio | Regla |
 |---|---|---|---|
-| `cantidadDisponible` | entero | Sí | Mayor o igual que 0 |
+| `cantidadDisponible` | entero | Sí | Nueva cantidad, entre 0 y 2147483647 |
+| `cantidadDisponibleEsperada` | entero | Sí | Cantidad que mostró `GET /api/productos/:id/detalle` |
 
 Ejemplo:
 
 ```json
 {
-  "cantidadDisponible": 15
+  "cantidadDisponible": 15,
+  "cantidadDisponibleEsperada": 10
 }
 ```
 
@@ -83,7 +85,9 @@ Para HU-07 se cubren:
 - DTO: rechaza `""`, `"   "`, `false` y `true` sin convertirlos a `0` o `1`, y
   verifica que el valor original no se transforme.
 
-## Pruebas manuales contra la API
+## Pruebas manuales originales contra la API
+
+Estos resultados son anteriores al guardado condicional. Para repetirlos con el contrato actual, envía también `cantidadDisponibleEsperada` para toda operación de stock.
 
 Servidor con `npm run build` y `PORT=3002 node dist/src/main`. Base de datos
 `ecompacific`, producto `1` (Teclado Mecánico RGB, precio 240000, stock inicial 15).
@@ -221,42 +225,16 @@ Campo extra `precio`:
 Cubierto por prueba unitaria: el servicio responde `409 Conflict` con el mensaje
 `El producto con ID <id> no tiene un registro de inventario asociado`.
 
-## Concurrencia con pedidos (prueba pendiente, cerrada en sprint 4)
+## Concurrencia con pedidos
 
-Esta prueba quedó pendiente porque no existía el registro de pedidos. Se hizo
-con el registro de pedidos de HU-10, sobre una base limpia con todas las
-migraciones y seeders, servidor con `NODE_ENV=production`. En cada ronda el
-ajuste y el pedido se enviaron al mismo tiempo (`Promise.all`).
+Tanto el ajuste dedicado como la edición general comparan la cantidad informada con la fila de inventario que está bloqueada por la transacción. Si un pedido ya descontó unidades, el ajuste con una lectura antigua devuelve `409`. En la edición general se revierten también los demás campos de la misma petición. La interfaz indica que se debe recargar y revisar el ajuste; no reintenta automáticamente.
 
-| # | Escenario | Resultados válidos | Obtenido |
-| ---: | --- | --- | --- |
-| 1 | 20 rondas: stock 10, ajuste a 6 y pedido de 3 a la vez | Stock final 6 (el pedido entra primero y el ajuste fija 6) o 3 (el ajuste entra primero y el pedido descuenta 3); sin errores `5xx` | 19 rondas en 3, 1 ronda en 6, 0 errores ✅ |
-| 2 | 20 rondas: stock 1, ajuste a 0 y pedido de la última unidad a la vez | Stock final 0 siempre; el pedido entra (`201`) o se rechaza (`409`) | 1 vendida, 19 rechazadas con `409`, nunca negativo ✅ |
-| 3 | Stock 5 y tres pedidos de 2 unidades a la vez | 2 aceptados, 1 rechazado, stock 1 | 2 aceptados, stock 1 ✅ |
+Si el ajuste válido se aplica primero, el pedido se calcula sobre la nueva cantidad. Si el pedido se aplica primero, el ajuste anterior se rechaza: no se recuperan las unidades vendidas por sobrescritura. Los ajustes sin cambios de cantidad conservan el contrato habitual de edición.
 
-Conclusiones:
+### Reproducción en QA
 
-- El ajuste y la venta bloquean la misma fila de inventario
-  (`SELECT ... FOR UPDATE`), así que nunca se intercalan: el resultado siempre
-  corresponde a uno de los dos órdenes posibles.
-- No hubo sobreventa, stock negativo, errores `500` ni pedidos con descuento
-  parcial.
-- El ajuste fija un valor absoluto. Si una venta entra justo antes, el ajuste la
-  sobrescribe (ronda con resultado 6 del escenario 1). Es el comportamiento
-  esperado de un conteo físico, pero el administrador no recibe aviso de que el
-  stock cambió desde que lo consultó. Detectarlo requeriría enviar el valor
-  leído y rechazar el ajuste si ya no coincide.
-
-## Conclusión
-
-La HU-07 cumple lo pedido:
-
-- Solo un administrador autenticado puede ajustar existencias.
-- Se guarda un entero mayor o igual que cero.
-- Los valores vacíos, con solo espacios o booleanos se rechazan con `400` en
-  lugar de convertirse silenciosamente a `0` o `1`.
-- La escritura es atómica y detecta el caso incompatible de producto sin
-  inventario (`409`).
-- Un error no altera el inventario.
-- Los datos comerciales permanecen intactos.
-- Un ajuste simultáneo con pedidos no produce sobreventa ni stock negativo.
+1. En una base desechable, configura un producto activo con 2 unidades y abre su detalle administrativo.
+2. Crea por separado un pedido válido de 1 unidad.
+3. Envía `{"cantidadDisponible":4,"cantidadDisponibleEsperada":2}` por cada ruta de ajuste en rondas separadas: debe responder `409` y quedar 1 unidad.
+4. Vuelve a leer el detalle, revisa la cantidad y ajusta informando `cantidadDisponibleEsperada: 1`: debe responder `200` y quedar 4 unidades.
+5. Repite enviando compra y ajuste a la vez desde la base de 2 unidades. Los resultados consistentes son ajuste aceptado y 3 unidades finales, o ajuste rechazado y 1 unidad final.

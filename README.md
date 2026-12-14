@@ -1,8 +1,8 @@
 # EcomPacific
 
-EcomPacific es una plataforma de comercio electrónico para que una tienda publique sus productos y gestione existencias y pedidos desde un solo lugar. El alcance previsto incluye catálogo público, carrito y pedidos como invitado con pago al recoger en tienda. La administración del catálogo se realiza desde un panel con acceso restringido.
+EcomPacific es una plataforma de comercio electrónico para que una tienda publique sus productos y gestione existencias y pedidos desde un solo lugar. El alcance incluye catálogo público, carrito y pedidos como invitado con pago al recoger en tienda. La administración del catálogo se realiza desde un panel con acceso restringido.
 
-Esta guía corresponde a la rama `sprint-3`.
+Esta guía describe el alcance integrado del Sprint 4.
 
 ## Qué funciona en esta rama
 
@@ -12,9 +12,13 @@ Esta guía corresponde a la rama `sprint-3`.
 | HU-02 · Detalle | Consultar la información de un producto activo; identificar si está agotado. |
 | HU-03 · Acceso administrativo | Iniciar y cerrar sesión con una cuenta de administrador. |
 | HU-04 · Creación de productos | Registrar un producto desde el panel, con sus existencias iniciales y su visibilidad. |
-| HU-05 · Edición de productos | Abrir un producto activo o inactivo, editar sus datos comerciales y comprobar el cambio en el listado. La edición no cambia el inventario ni la visibilidad. |
+| HU-05 · Edición de productos | Abrir un producto activo o inactivo, editar sus datos comerciales y comprobar el cambio en el listado. La edición conserva los campos que no se modifican; las reglas de visibilidad e inventario se describen aparte. |
 
-El carrito y los pedidos todavía no forman parte del flujo disponible. Tampoco están implementadas como acciones independientes la activación o desactivación de productos existentes ni el ajuste de sus existencias. Crear un producto sí permite definir su estado y su stock inicial.
+| HU-06–07 · Visibilidad e inventario | Activar o desactivar productos y ajustar stock. Ante un ajuste basado en datos desactualizados, revisar las existencias antes de reintentar. |
+| HU-08–09 · Carrito | Agregar y quitar productos, cambiar cantidades y revisar avisos de precio o disponibilidad. El carrito no reserva inventario. |
+| HU-10 · Pedido | Confirmar como invitado para recoger y pagar en tienda. El pedido confirmado descuenta existencias; el reintento no duplica el pedido. |
+| HU-11–12 · Gestión de pedidos | Consultar pedidos como administrador, registrar cambios de estado y cancelar con restitución única de inventario. |
+| HU-13 · Búsqueda | Buscar por nombre y combinar con un filtro de categoría en el catálogo público. |
 
 ## Tecnologías y arquitectura
 
@@ -103,7 +107,7 @@ backend/
 └── tsconfig.json
 ```
 
-El árbol muestra las carpetas que intervienen en los flujos descritos. Que existan carpetas de carrito o pedidos no significa que esos módulos estén activos. Los detalles técnicos se consultan en [`backend/README.md`](backend/README.md); para arrancar esta rama usa los pasos de esta guía.
+El árbol muestra las carpetas que intervienen en los flujos descritos. Los detalles técnicos se consultan en [`backend/README.md`](backend/README.md); para arrancar esta rama usa los pasos de esta guía.
 
 ### Base de datos
 
@@ -163,7 +167,7 @@ npm run db:migrate
 node --env-file=.env ./node_modules/@nestjs/cli/bin/nest.js start --watch
 ```
 
-Carga el `.env` antes de arrancar NestJS para que la validación inicial encuentre los valores de JWT. El seeder opcional agrega una categoría, productos de ejemplo y cuentas de prueba. Para entrar como administrador en una base desechable, consulta la cuenta de prueba en el [seeder de usuarios](backend/src/seeders/20261124000000-usuarios-demo.js); no uses esas cuentas en un entorno público. Sin datos de prueba, es normal ver el catálogo vacío.
+Carga el `.env` antes de arrancar NestJS para que la validación inicial encuentre los valores de JWT. El seeder opcional agrega una categoría, productos de ejemplo y cuentas de prueba. Para entrar como administrador en una base desechable, consulta la cuenta de prueba en el [seeder de usuarios](backend/src/seeders/20261124000000-usuarios-demo.js); no uses esas cuentas en un entorno público. Sin datos de prueba, es normal ver el catálogo vacío. Para dar de alta al administrador del entorno de entrega, sigue el [procedimiento de aprovisionamiento inicial](docs/backend/HU-03-autenticacion-administrativa.md#aprovisionamiento-inicial-en-el-entorno-de-entrega).
 
 ### 2. Iniciar el frontend
 
@@ -192,12 +196,13 @@ Si 5173 ya está ocupado y decides usar otro puerto, actualiza también `CORS_OR
 
 1. Abre el [catálogo](http://localhost:5173/). Si cargaste los datos de prueba, abre una ficha activa y comprueba que el producto inactivo no aparece.
 2. En [Acceso administrativo](http://localhost:5173/login), entra con una cuenta de administrador. En **Productos**, puedes crear uno y luego pulsar **Editar**. Cambia el nombre o el precio, guarda y recarga para verificar que se conservó. Si es un producto activo, el cambio también debe aparecer en el catálogo.
-3. Si el catálogo no carga, comprueba primero [`GET /api/productos`](http://localhost:3000/api/productos). Con Swagger habilitado, puedes consultar los endpoints en [`/docs`](http://localhost:3000/docs).
+3. En una base de prueba, busca y filtra el catálogo, agrega un producto, confirma el pedido y comprueba la referencia que devuelve la aplicación. Entra como administrador, abre el pedido y verifica que la cancelación actualice su historial y devuelva el stock una sola vez. No hagas esta prueba con inventario o datos de clientes reales.
+4. Si el catálogo no carga, comprueba primero [`GET /api/productos`](http://localhost:3000/api/productos). Con Swagger habilitado, puedes consultar los endpoints en [`/docs`](http://localhost:3000/docs).
 
 ## Documentación y seguimiento
 
 - [Wiki de EcomPacific](https://github.com/brayanrodallega/EcomPacific/wiki): visión, requisitos, arquitectura, modelo de datos, cronograma y evidencias.
-- [Documentos técnicos](docs/): [validación del detalle](docs/HU-02-validacion-detalle.md), [autenticación administrativa](docs/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/HU-05-consulta-y-edicion-productos.md).
+- [Documentos técnicos](docs/): [validación del detalle](docs/HU-02-validacion-detalle.md), [autenticación administrativa](docs/backend/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/backend/HU-05-consulta-y-edicion-productos.md).
 - [Tablero de trabajo](https://github.com/users/brayanrodallega/projects/5/views/1): sprints y estado de historias y subtareas.
 - [GitHub Issues](https://github.com/brayanrodallega/EcomPacific/issues): historias, tareas y criterios de aceptación.
 - [Pull requests](https://github.com/brayanrodallega/EcomPacific/pulls): revisión e integración de cambios.

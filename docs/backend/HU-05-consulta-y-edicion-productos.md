@@ -62,7 +62,8 @@ El endpoint público `GET /api/productos/:id` sigue ocultando los productos inac
 | `marca` | texto | Máximo 100 caracteres |
 | `idCategoria` | entero | Debe existir en `categorias` |
 | `activo` | booleano | Activa o desactiva el producto |
-| `cantidadDisponible` | entero | Mayor o igual a 0 |
+| `cantidadDisponible` | entero | Mayor o igual a 0. Requiere la cantidad original en `cantidadDisponibleEsperada` |
+| `cantidadDisponibleEsperada` | entero | Cantidad que se mostró al cargar el detalle; el servidor devuelve `409` si difiere del stock actual |
 | `stockMinimo` | entero | Mayor o igual a 0 |
 | `idAlmacen` | entero | Mayor o igual a 1 |
 | `ubicacionAlmacen` | texto | Máximo 100 caracteres |
@@ -84,7 +85,9 @@ Comportamiento:
   `idAlmacen` se pueden omitir para usar su valor por defecto, pero enviarlos en
   `null` responde `400`.
 
-## Resultados de las pruebas
+El contrato actualizado del ajuste concurrente y sus pruebas se documentan en [HU-07](HU-07-ajuste-existencias.md).
+
+## Resultados de las pruebas originales
 
 Servidor con `npm run build` y `PORT=3002 node dist/src/main`. Base de datos `ecompacific`.
 

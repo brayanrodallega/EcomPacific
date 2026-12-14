@@ -8,6 +8,7 @@ import {
   DatosActualizarInventario,
   DatosActualizarProducto,
   FiltrosCatalogoProductos,
+  MENSAJE_EXISTENCIAS_DESACTUALIZADAS,
   ProductoRepository,
 } from '../repositories/producto.repository';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
@@ -122,6 +123,7 @@ export class ProductosService {
       id,
       this.construirDatosProducto(dto),
       this.construirDatosInventario(dto),
+      dto.cantidadDisponibleEsperada,
     );
 
     if (!producto) {
@@ -155,10 +157,15 @@ export class ProductosService {
       await this.repositorioProducto.actualizarExistencias(
         id,
         dto.cantidadDisponible,
+        dto.cantidadDisponibleEsperada,
       );
 
     if (resultado.estado === 'producto-no-encontrado') {
       throw new NotFoundException(`Producto con ID ${id} no encontrado`);
+    }
+
+    if (resultado.estado === 'existencias-desactualizadas') {
+      throw new ConflictException(MENSAJE_EXISTENCIAS_DESACTUALIZADAS);
     }
 
     if (resultado.estado === 'inventario-no-encontrado') {
