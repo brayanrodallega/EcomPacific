@@ -1,0 +1,32 @@
+.hu-screen { min-height: 100vh; background: #f8f7f0; color: #17382e; display: flex; flex-direction: column; }
+.hu-screen .wrap { width: min(1128px,calc(100% - 48px)); margin-inline: auto; }
+.hu-screen .dashboard-header { background: white; }
+.hu-main { flex: 1; padding-block: 38px 80px; }
+.hu-main h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.2; margin: 0 0 12px; color: #17382e; }
+.hu-sub { margin: 0 0 34px; color: #526960; font-size: 16px; }
+.hu-card { background: #fff; border: 1px solid #e0e7dc; border-radius: 18px; }
+.hu-detail { min-height: 445px; display: grid; grid-template-columns: minmax(0,510px) 1fr; gap: clamp(25px,4vw,50px); padding: 27px 24px; }
+.hu-art { display: grid; place-items: center; min-height: 220px; align-self: start; }
+.hu-art img { display: block; width: min(100%,510px); aspect-ratio: 510 / 261.071; object-fit: contain; }
+.hu-image-empty { display: grid; place-items: center; min-height: 120px; color: #526960; background: #e6eee5; }
+.hu-art .hu-image-empty { justify-self: stretch; }
+.hu-details { padding-top: 18px; }
+.hu-category { font-weight: 700; color: #526960; font-size: 13px; }
+.hu-details h2 { font-size: clamp(24px, 3.5vw, 32px); margin: 14px 0; }
+.hu-price { font-size: 28px; font-weight: 700; margin: 0 0 13px; }
+.hu-stock { display: inline-block; background: #e4f0e6; color: #255d3f; border-radius: 30px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+.hu-out { background: #f5e9dd; color: #70391f; }
+.hu-description { color: #526960; margin: 20px 0 24px; }
+.hu-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px; padding: 10px 15px; background: #204f3f; border: 0; color: white; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; width: fit-content; }
+.hu-button:disabled { cursor: not-allowed; opacity: .83; }
+.hu-secondary { background: #e6eee5; color: #17382e; }
+.hu-details .hu-button, .hu-state .hu-button { display: flex; margin-top: 12px; }
+.hu-footer { border-top: 1px solid #e0e7dc; padding: 12px 0 24px; color: #526960; font-size: 14px; }
+.hu-state { padding: 24px; }
+.hu-demo-tag { color: #255d3f; font-size: 13px; font-weight: 700; }
+@media (max-width: 700px) {
+ .hu-main { padding: 26px 0 45px; }
+ .hu-detail { grid-template-columns: 1fr; gap: 8px; padding: 18px; }
+ .hu-art { min-height: 140px; }
+ .hu-screen .dashboard-header-inner { flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+}
