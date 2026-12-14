@@ -4,8 +4,10 @@ import { InventarioRepository } from '@modules/inventario/repositories/inventari
 import { InventarioService } from '@modules/inventario/services/inventario.service';
 import { ProductoRepository } from '@modules/productos/repositories/producto.repository';
 import { DetallePedido } from '../entities/detalle-pedido.entity';
+import { EstadoPedido } from '../entities/estado-pedido.entity';
 import { HistorialEstadoPedido } from '../entities/historial-estado-pedido.entity';
 import { Pedido } from '../entities/pedido.entity';
+import { TransicionEstadoPedido } from '../entities/transicion-estado-pedido.entity';
 import { PedidoRepository } from './pedido.repository';
 
 const CODIGO = '3f1c2b4a-5d6e-4f70-8a91-2b3c4d5e6f70';
@@ -56,6 +58,8 @@ function crearRepositorio() {
     modeloPedido as unknown as typeof Pedido,
     { bulkCreate } as unknown as typeof DetallePedido,
     { create: crearHistorial } as unknown as typeof HistorialEstadoPedido,
+    { findOne: jest.fn().mockResolvedValue({ id: 1, nombre: 'pendiente' }) } as unknown as typeof EstadoPedido,
+    {} as typeof TransicionEstadoPedido,
     { buscarPorIdsConBloqueo } as unknown as ProductoRepository,
     { reservar } as unknown as InventarioService,
   );
@@ -117,6 +121,8 @@ function crearRepositorioConInventarioReal() {
     modeloPedido as unknown as typeof Pedido,
     { bulkCreate } as unknown as typeof DetallePedido,
     { create: crearHistorial } as unknown as typeof HistorialEstadoPedido,
+    { findOne: jest.fn().mockResolvedValue({ id: 1, nombre: 'pendiente' }) } as unknown as typeof EstadoPedido,
+    {} as typeof TransicionEstadoPedido,
     { buscarPorIdsConBloqueo } as unknown as ProductoRepository,
     servicioInventario,
   );
@@ -208,6 +214,10 @@ describe('PedidoRepository.crearPedido', () => {
     expect(crear).toHaveBeenCalledTimes(1);
     expect(bulkCreate).toHaveBeenCalledTimes(1);
     expect(crearHistorial).toHaveBeenCalledTimes(1);
+    expect(crearHistorial).toHaveBeenCalledWith(
+      expect.objectContaining({ idEstadoAnterior: null, idEstadoNuevo: 1 }),
+      { transaction: transaccion },
+    );
     expect(actualizarCantidad).toHaveBeenCalledTimes(1);
     expect(actualizarCantidad).toHaveBeenCalledWith(1, 0, transaccion);
     expect(inventarios[0].cantidadDisponible).toBe(0);
