@@ -1,639 +1,70 @@
-# EcomPacific - Backend
+# EcoPacific: backend
 
-Backend para la tienda online EcomPacific. API REST construida con NestJS, TypeScript, Sequelize y MySQL.
+API REST de EcoPacific. Administra el catálogo, las existencias y los pedidos contraentrega. El cliente ve el catálogo y puede hacer un pedido sin crear cuenta. Solo el administrador puede modificar productos, ajustar stock y gestionar pedidos. El carrito se conserva en el navegador; no hay un módulo REST de carrito.
 
-## 📑 Tabla de Contenido
+[Abrir la demo](https://ecopacific-frontend.up.railway.app/) · [Guía general](../README.md) · [Documentación técnica](../docs/backend/) · [Railway](https://github.com/brayanrodallega/EcomPacific/wiki/Despliegue-en-Railway)
 
-- [Stack Tecnológico](#stack-tecnológico)
-- [Arquitectura](#arquitectura)
-- [Estructura del Proyecto](#estructura-del-proyecto)
-- [Requisitos Previos](#requisitos-previos)
-- [Instalación](#instalación)
-- [Configuración](#configuración)
-- [Base de Datos](#base-de-datos)
-- [Ejecución](#ejecución)
-- [Documentación API](#documentación-api)
-- [Endpoints Principales](#endpoints-principales)
-- [Testing](#testing)
-- [Scripts Disponibles](#scripts-disponibles)
-- [Convenciones](#convenciones)
+## Stack y estructura
 
----
+Node.js 24 LTS, NestJS 10, TypeScript, Sequelize 6, MySQL 8 y Passport/JWT. Swagger documenta el contrato HTTP en los entornos donde se habilita.
 
-<a id="stack-tecnologico"></a>
+| Módulo | Responsabilidad |
+| --- | --- |
+| `autenticacion` | Acceso, renovación y cierre de sesión; validación de tokens y roles. |
+| `productos` | Catálogo y detalle públicos, búsqueda y filtros; creación, edición y visibilidad del catálogo administrativo. |
+| `categorias` | Listado de categorías para formularios administrativos. El catálogo devuelve las categorías de sus productos. |
+| `inventario` | Existencias, descuento para registrar el pedido y restitución para cancelarlo. Un ajuste administrativo desactualizado se rechaza. |
+| `pedidos` | Pedido contraentrega, historial y transiciones de estado. |
+| `compartido` | Conexión y componentes compartidos. |
 
-## 🛠 Stack Tecnológico
+Los controladores reciben HTTP, los servicios aplican las reglas y los repositorios consultan MySQL. Las migraciones en [`src/migrations`](src/migrations/) son la fuente de verdad del esquema de ejecución.
 
-| Tecnología | Versión | Propósito |
-|------------|---------|-----------|
-| **NestJS** | 10.x | Framework Node.js modular |
-| **TypeScript** | 5.x | Tipado estático |
-| **Sequelize** | 6.x | ORM para MySQL |
-| **MySQL** | 8.x | Base de datos relacional |
-| **class-validator** | - | Validación de DTOs |
-| **class-transformer** | - | Transformación de objetos |
-| **Swagger** | 7.x | Documentación API |
-| **Jest** | 29.x | Testing unitario y e2e |
-| **ESLint + Prettier** | - | Linting y formateo |
+## Ejecutar en local
 
----
-
-<a id="arquitectura"></a>
-
-## 🏗 Arquitectura
-
-### Patrón: **Arquitectura Modular (NestJS)**
-
-Cada funcionalidad de negocio es un **módulo independiente** que encapsula sus propias capas:
-
-```
-src/modules/{modulo}/
-├── controllers/     # Capa de presentación (HTTP)
-├── services/        # Lógica de negocio
-├── repositories/    # Acceso a datos
-├── entities/        # Modelos de BD (Sequelize)
-├── dto/             # Data Transfer Objects + validación
-├── interfaces/      # Contratos TypeScript
-├── guards/          # Guards específicos del módulo
-├── strategies/      # Estrategias Passport
-└── {modulo}.module.ts
-```
-
-### Capas Transversales (Core)
-
-```
-src/core/
-├── interceptors/    # TransformResponseInterceptor
-├── pipes/           # ValidationPipe, ParseIntPipe
-└── decorators/      # @Public(), @Roles(), @CurrentUser()
-```
-
-### Flujo de Request
-
-```
-Request
-  → Middleware (Logger)
-  → Pipe (ValidationPipe)       // Valida DTO (class-validator)
-  → Controller                  # Recibe request, llama Service
-  → Service                     # Lógica negocio, llama Repository
-  → Repository                  # Queries Sequelize
-  → Entity (Model)              # Definición tabla BD
-  ← Service                     # Retorna entidad/DTO
-  ← Controller                  # Retorna DTO respuesta
-  → Interceptor                 # Envuelve: { success, data, timestamp, path }
-  → Response JSON
-```
-
----
-
-<a id="estructura-del-proyecto"></a>
-
-## 📁 Estructura del Proyecto
-
-```
-backend/
-├── src/
-│   ├── app.module.ts              # Módulo raíz
-│   ├── main.ts                    # Bootstrap + config global
-│   ├── config/
-│   │   └── configuracion.ts       # Config tipada con Zod
-│   ├── middlewares/
-│   │   └── logger.middleware.ts   # Log de requests HTTP
-│   ├── core/                      # Utilidades globales
-│   │   ├── interceptors/
-│   │   ├── pipes/
-│   │   └── decorators/
-│   ├── modules/                   # Módulos de funcionalidad
-│   │   ├── productos/             # Catálogo productos (IMPLEMENTADO)
-│   │   ├── autenticacion/         # Login, register, refresh, JWT (PENDIENTE)
-│   │   ├── usuarios/              # CRUD usuarios + roles (PENDIENTE)
-│   │   ├── categorias/            # Gestión categorías (PENDIENTE)
-│   │   ├── ordenes/               # Órdenes de compra (PENDIENTE)
-│   │   ├── carrito/               # Carrito de compras (PENDIENTE)
-│   │   └── compartido/            # DatabaseModule (Sequelize)
-│   └── utils/
-│       └── logger.enum.ts
-├── test/                          # Tests Jest (unit + e2e)
-├── src/migrations/                # Migraciones Sequelize
-├── src/config/database.config.js  # Config Sequelize CLI
-├── .sequelizerc                   # Config rutas Sequelize CLI
-├── .env.example                   # Variables de entorno ejemplo
-├── package.json
-├── tsconfig.json
-├── nest-cli.json
-└── .gitignore
-```
-
----
-
-<a id="requisitos-previos"></a>
-
-## ✅ Requisitos Previos
-
-- **Node.js** >= 18.x
-- **npm** >= 9.x
-- **MySQL** >= 8.x (o MariaDB 10.x)
-- **MySQL Workbench** (opcional, para gestión visual)
-
----
-
-<a id="instalación"></a>
-
-## 📦 Instalación
+Desde la raíz del repositorio, con Node.js 24 LTS y MySQL 8:
 
 ```bash
-# 1. Clonar repositorio
 cd backend
-
-# 2. Instalar dependencias
-npm install
-
-# 3. Configurar variables de entorno
-cp .env.example .env
-# Editar .env con tus credenciales reales
+npm install --package-lock=false
+cp -n .env.example .env
 ```
 
----
-
-<a id="configuración"></a>
-
-## ⚙️ Configuración
-
-Edita `.env` con tus valores:
-
-```env
-# App
-NODE_ENV=development
-PORT=3000
-API_PREFIX=api
-
-# Database (MySQL)
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=tu_password_mysql
-DB_NAME=ecompacific
-
-# Bcrypt
-BCRYPT_ROUNDS=10
-
-# CORS
-CORS_ORIGIN=http://localhost:4200
-
-# Swagger
-SWAGGER_ENABLED=true
-SWAGGER_PATH=docs
-```
-
----
-
-<a id="base-de-datos"></a>
-
-## 🗄 Base de Datos
-
-### Migraciones (Sequelize CLI)
+Usa el comando anterior mientras el archivo de bloqueo del backend esté desincronizado; `npm ci` no es la ruta de instalación validada aquí. Crea una base MySQL local desechable, por ejemplo `ecompacific`, y completa los datos `DB_*` en el `.env`. Genera dos secretos distintos de al menos 32 caracteres para `JWT_SECRET` y `JWT_REFRESH_SECRET`. Con la interfaz local en Vite, configura `FRONTEND_URL=http://localhost:5173` y `CORS_ORIGIN=http://localhost:5173`. No subas secretos ni archivos `.env` al repositorio.
 
 ```bash
-# Crear migración
-npm run migration:create --name=nombre-migracion
-
-# Ejecutar migraciones pendientes
 npm run db:migrate
-
-# Revertir última migración
-npm run db:migrate:undo
-
-# Ver estado
-npx sequelize-cli db:migrate:status
+# Opcional, solo en una base local desechable:
+# npm run db:seed
+node --env-file=.env ./node_modules/@nestjs/cli/bin/nest.js start --watch
 ```
 
-### Migración Inicial (ya incluida)
+La API local responde en [`http://localhost:3000/api/productos`](http://localhost:3000/api/productos). Un catálogo vacío en una base recién migrada es normal. No ejecutes los datos de prueba en producción. Para el entorno de entrega se usa el [procedimiento de alta administrativa](../docs/backend/HU-03-autenticacion-administrativa.md#aprovisionamiento-inicial-en-el-entorno-de-entrega).
 
-Crea las tablas del modelo actual:
-- `categorias`
-- `producto`
-- `inventario`
+## Rutas principales
 
-### Datos de prueba (Seeder)
+El prefijo predeterminado para las rutas de negocio es `/api`. En local, [Swagger](http://localhost:3000/docs) está disponible si `SWAGGER_ENABLED=true` y `SWAGGER_PATH=docs`.
 
-El proyecto incluye un seeder con productos de ejemplo (activo, inactivo y agotado):
+| Ruta | Acceso y función |
+| --- | --- |
+| `GET /api/productos`, `GET /api/productos/:id` | Público. Lista o ficha de productos activos. El listado admite `buscar` e `idCategoria`. |
+| `POST /api/auth/login`, `POST /api/auth/refresh` | Iniciar o renovar sesión con credenciales o token válidos. No hay registro público de administradores. |
+| `GET /api/auth/me`, `POST /api/auth/logout` | Sesión autenticada; consultar el perfil o cerrar sesión. |
+| `GET /api/categorias` | Administrador; categorías disponibles para el panel. |
+| `GET /api/productos/admin`, `GET /api/productos/:id/detalle` | Administrador; listado y detalle editables. |
+| `POST /api/productos`; `PATCH /api/productos/:id`, `/api/productos/:id/visibilidad`, `/api/productos/:id/existencias` | Administrador; crear y editar, cambiar visibilidad o ajustar existencias. |
+| `POST /api/pedidos` | Público. Registra un pedido para recoger y pagar en tienda. El servidor calcula el total y descuenta stock en una transacción. Usa `codigoSolicitud` para reconocer un reintento de la misma solicitud. |
+| `GET /api/pedidos`, `GET /api/pedidos/:id` | Administrador; listado y detalle de pedidos. |
+| `PATCH /api/pedidos/:id/estado` | Administrador; aplica transiciones permitidas, registra el cambio y restituye existencias una sola vez al cancelar. |
+
+Consulta los contratos de [búsqueda](../docs/backend/HU-13-catalogo-busqueda.md), [existencias](../docs/backend/HU-07-ajuste-existencias.md), [registro de pedidos](../docs/backend/HU-10-registro-pedidos.md) y [estados](../docs/backend/HU-12-estados-pedidos.md).
+
+## Verificación y despliegue
 
 ```bash
-# Ejecutar seeders
-npm run db:seed
-
-# Revertir seeders
-npm run db:seed:undo
-```
-
-### Sincronización Automática (Desarrollo)
-
-En `DatabaseModule`:
-```typescript
-synchronize: process.env.NODE_ENV !== 'production',
-```
-> Solo para desarrollo. En producción **usa migraciones**.
-
----
-
-<a id="ejecución"></a>
-
-## 🚀 Ejecución
-
-```bash
-# Desarrollo (watch mode)
-npm run start:dev
-
-# Producción
 npm run build
-npm run start:prod
-
-# Debug
-npm run start:debug
+npm test -- --runInBand
 ```
 
-### Verificar que funciona
+La revisión de la versión desplegada verificó 118 pruebas de Jest y las migraciones sobre MySQL vacío. El script `test:e2e` no tiene pruebas asociadas en el repositorio, y el lint del backend no tiene configuración funcional. La evidencia de los recorridos de integración está en la [wiki](https://github.com/brayanrodallega/EcomPacific/wiki/Pruebas-integradas-del-cat%C3%A1logo-y-la-administraci%C3%B3n).
 
-- **API:** http://localhost:3000/api
-- **Swagger:** http://localhost:3000/docs
-- **Health check:** http://localhost:3000/api/productos
-
----
-
-<a id="documentación-api"></a>
-
-## 📚 Documentación API
-
-### Swagger UI
-Disponible en: **http://localhost:3000/docs**
-
-Incluye:
-- Todos los endpoints con parámetros
-- Esquemas de request/response
-- Ejemplos de uso
-
-### Exportar para Postman
-1. Abre http://localhost:3000/docs
-2. Click **Download** → `openapi.json`
-3. En Postman: **Import** → File → `openapi.json`
-
----
-
-<a id="endpoints-principales"></a>
-
-## 🔗 Endpoints Principales
-
-### Productos (Público) ✅ IMPLEMENTADO
-
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| GET | `/api/productos` | Listar productos activos |
-| GET | `/api/productos/:id` | Obtener producto por ID |
-
-### Respuesta Catálogo (Campos públicos)
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": 1,
-      "nombre": "Laptop Gaming",
-      "imagenUrl": "https://ejemplo.com/imagen.jpg",
-      "precio": 2500000,
-      "disponible": true
-    }
-  ],
-  "timestamp": "2026-11-19T21:12:51.684Z",
-  "path": "/api/productos"
-}
-```
-
-### Respuesta Detalle de Producto
-
-`GET /api/productos/:id` devuelve los campos del catálogo más `descripcion`, `idCategoria` y `categoria`:
-
-```json
-{
-  "success": true,
-  "data": {
-    "id": 1,
-    "nombre": "Teclado Mecánico RGB",
-    "imagenUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3",
-    "precio": 240000,
-    "disponible": true,
-    "descripcion": "Teclado switches red con iluminación RGB personalizable y cable extraíble",
-    "idCategoria": 1,
-    "categoria": "Tecnología"
-  },
-  "timestamp": "2026-11-24T03:35:27.335Z",
-  "path": "/api/productos/1"
-}
-```
-
-- Un producto activo agotado responde `200` con `disponible: false`.
-- Un producto inactivo o inexistente responde `404`.
-- El endpoint no requiere autenticación.
-
-### Módulos Pendientes 🚧
-
-| Módulo | Endpoints Planificados | Estado |
-|--------|------------------------|--------|
-| Autenticación | `/api/auth/login`, `/register`, `/refresh` | 🚧 Pendiente |
-| Usuarios | `/api/usuarios` CRUD + roles | 🚧 Pendiente |
-| Categorías | `/api/categorias` CRUD | 🚧 Pendiente |
-| Órdenes | `/api/ordenes` CRUD | 🚧 Pendiente |
-| Carrito | `/api/carrito` CRUD | 🚧 Pendiente |
-
----
-
-<a id="documentación-api"></a>
-
-## 📚 Documentación API
-
-### Swagger UI
-Disponible en: **http://localhost:3000/docs**
-
-Incluye:
-- Todos los endpoints con parámetros
-- Esquemas de request/response
-- Ejemplos de uso
-
-### Exportar para Postman
-1. Abre http://localhost:3000/docs
-2. Click **Download** → `openapi.json`
-3. En Postman: **Import** → File → `openapi.json`
-
----
-
-<a id="testing"></a>
-
-## 🧪 Testing
-
-```bash
-# Tests unitarios
-npm run test
-
-# Tests en watch mode
-npm run test:watch
-
-# Cobertura
-npm run test:cov
-
-# Tests e2e
-npm run test:e2e
-```
-
-### Estructura de Tests
-
-```
-test/
-├── jest.json          # Config unit tests
-├── jest-e2e.json      # Config e2e tests
-├── jest.setup.ts      # Setup global
-└── app.e2e-spec.ts    # Tests e2e ejemplo
-```
-
----
-
-<a id="scripts-disponibles"></a>
-
-## 📜 Scripts Disponibles
-
-```json
-{
-  "start": "nest start",
-  "start:dev": "nest start --watch",
-  "start:debug": "nest start --debug --watch",
-  "start:prod": "node dist/main",
-  "build": "nest build",
-  "prebuild": "rimraf dist",
-  
-  "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-  "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-  
-  "test": "jest --config ./test/jest.json",
-  "test:watch": "jest --watch",
-  "test:cov": "jest --coverage",
-  "test:e2e": "jest --config ./test/jest-e2e.json",
-  
-  "db:migrate": "sequelize-cli db:migrate",
-  "db:migrate:undo": "sequelize-cli db:migrate:undo",
-  "migration:create": "sequelize-cli migration:generate --name"
-}
-```
-
----
-
-<a id="convenciones"></a>
-
-## 📝 Convenciones
-
-### Nomenclatura
-
-| Elemento | Convención | Ejemplo |
-|----------|------------|---------|
-| Archivos | kebab-case | `producto.entity.ts` |
-| Clases | PascalCase | `ProductoRepository` |
-| Métodos/Props | camelCase | `findById()` |
-| Constantes | UPPER_SNAKE | `MAX_RETRIES` |
-| Enums | PascalCase | `UserRole` |
-| Tablas BD | `producto`, `inventario`, `categorias` | `producto` |
-| Columnas BD | camelCase / snake_case según modelo | `idProducto`, `imagenUrl`, `creado_en` |
-
-### DTOs
-
-- **Response:** `ProductoRespuestaDto` (transforma entidad → público, excluye campos internos)
-
-### Respuestas API (Estándar)
-
-**Éxito:**
-```json
-{
-  "success": true,
-  "data": { ... },
-  "timestamp": "2026-10-21T11:52:01.123Z",
-  "path": "/api/productos"
-}
-```
-
-**Error:**
-```json
-{
-  "success": false,
-  "message": "Error de validación",
-  "errors": {
-    "campo": ["mensaje de error"]
-  },
-  "timestamp": "2026-10-21T11:52:01.123Z",
-  "path": "/api/productos"
-}
-```
-
-### Validaciones
-
-- **DTOs:** `class-validator` + `class-transformer`
-- **Pipe global:** `ValidationPipe` (whitelist, transform, forbidNonWhitelisted)
-- **Mensajes:** En español, descriptivos
-
----
-
-<a id="scripts-disponibles"></a>
-
-## 📜 Scripts Disponibles
-
-```json
-{
-  "start": "nest start",
-  "start:dev": "nest start --watch",
-  "start:debug": "nest start --debug --watch",
-  "start:prod": "node dist/main",
-  "build": "nest build",
-  "prebuild": "rimraf dist",
-  
-  "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-  "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-  
-  "test": "jest --config ./test/jest.json",
-  "test:watch": "jest --watch",
-  "test:cov": "jest --coverage",
-  "test:e2e": "jest --config ./test/jest-e2e.json",
-  
-  "db:migrate": "sequelize-cli db:migrate",
-  "db:migrate:undo": "sequelize-cli db:migrate:undo",
-  "migration:create": "sequelize-cli migration:generate --name"
-}
-```
-
----
-
-<a id="convenciones"></a>
-
-## 📝 Convenciones
-
-### Nomenclatura
-
-| Elemento | Convención | Ejemplo |
-|----------|------------|---------|
-| Archivos | kebab-case | `producto.entity.ts` |
-| Clases | PascalCase | `ProductoRepository` |
-| Métodos/Props | camelCase | `findById()` |
-| Constantes | UPPER_SNAKE | `MAX_RETRIES` |
-| Enums | PascalCase | `UserRole` |
-| Tablas BD | `producto`, `inventario`, `categorias` | `producto` |
-| Columnas BD | camelCase / snake_case según modelo | `idProducto`, `imagenUrl`, `creado_en` |
-
-### DTOs
-
-- **Response:** `ProductoRespuestaDto` (transforma entidad → público, excluye campos internos)
-
-### Respuestas API (Estándar)
-
-**Éxito:**
-```json
-{
-  "success": true,
-  "data": { ... },
-  "timestamp": "2026-10-21T11:52:01.123Z",
-  "path": "/api/productos"
-}
-```
-
-**Error:**
-```json
-{
-  "success": false,
-  "message": "Error de validación",
-  "errors": {
-    "campo": ["mensaje de error"]
-  },
-  "timestamp": "2026-10-21T11:52:01.123Z",
-  "path": "/api/productos"
-}
-```
-
-### Validaciones
-
-- **DTOs:** `class-validator` + `class-transformer`
-- **Pipe global:** `ValidationPipe` (whitelist, transform, forbidNonWhitelisted)
-- **Mensajes:** En español, descriptivos
-
----
-
-## 🔄 Agregar Nuevo Módulo
-
-```bash
-# 1. Crear estructura
-mkdir -p src/modules/nuevo/{controllers,services,repositories,entities,dto,interfaces}
-
-# 2. Crear entidad (Sequelize)
-# src/modules/nuevo/entities/nuevo.entity.ts
-
-# 2. Crear repository
-# src/modules/nuevo/repositories/nuevo.repository.ts
-
-# 3. Crear service
-# src/modules/nuevo/services/nuevo.service.ts
-
-# 4. Crear controller
-# src/modules/nuevo/controllers/nuevo.controller.ts
-
-# 5. Crear DTOs
-# src/modules/nuevo/dto/
-
-# 6. Crear module
-# src/modules/nuevo/nuevo.module.ts
-
-# 7. Registrar en app.module.ts
-imports: [NuevoModule, ...]
-```
-
----
-
-## 🐛 Troubleshooting
-
-### Puerto en uso (EADDRINUSE)
-```bash
-# Windows
-taskkill /F /IM node.exe
-
-# Linux/Mac
-killall node
-```
-
-### Migraciones fallan
-```bash
-# Verificar conexión MySQL
-mysql -u root -p -e "SHOW DATABASES;"
-
-# Verificar BD existe
-mysql -u root -p -e "USE ecompacific; SHOW TABLES;"
-
-# Recrear BD si necesario
-mysql -u root -p -e "DROP DATABASE ecompacific; CREATE DATABASE ecompacific;"
-npm run db:migrate
-```
-
-### Dependencias no resueltas
-```bash
-rm -rf node_modules package-lock.json
-npm install
-```
-
----
-
-## 📄 Licencia
-
-ISC - Proyecto académico EcomPacific
-
----
-
-## 👥 Equipo Backend
-
-- **Arquitectura:** NestJS Modular
-- **Base de datos:** MySQL + Sequelize
-- **Documentación:** Swagger/OpenAPI 3.0
-
----
-
-*Última actualización: Octubre 2026*
+Producción se despliega en Railway desde `main`. El backend aplica las migraciones versionadas antes de arrancar. La [guía de despliegue](https://github.com/brayanrodallega/EcomPacific/wiki/Despliegue-en-Railway) registra el dominio actual y lo comprobado en producción.

@@ -2,9 +2,11 @@
 
 EcomPacific es una plataforma de comercio electrónico para que una tienda publique sus productos y gestione existencias y pedidos desde un solo lugar. El alcance incluye catálogo público, carrito y pedidos como invitado con pago al recoger en tienda. La administración del catálogo se realiza desde un panel con acceso restringido.
 
-Esta guía describe el alcance integrado del Sprint 4.
+[Abrir demo de EcoPacific](https://ecopacific-frontend.up.railway.app/) · [Despliegue en Railway](https://github.com/brayanrodallega/EcomPacific/wiki/Despliegue-en-Railway)
 
-## Qué funciona en esta rama
+La rama `main` contiene la versión desplegada. La demo usa datos de ejemplo; no ingreses datos personales ni confirmes pedidos de prueba en el sitio público.
+
+## Funcionalidades
 
 | Historia | Flujo disponible |
 | --- | --- |
@@ -13,10 +15,9 @@ Esta guía describe el alcance integrado del Sprint 4.
 | HU-03 · Acceso administrativo | Iniciar y cerrar sesión con una cuenta de administrador. |
 | HU-04 · Creación de productos | Registrar un producto desde el panel, con sus existencias iniciales y su visibilidad. |
 | HU-05 · Edición de productos | Abrir un producto activo o inactivo, editar sus datos comerciales y comprobar el cambio en el listado. La edición conserva los campos que no se modifican; las reglas de visibilidad e inventario se describen aparte. |
-
 | HU-06–07 · Visibilidad e inventario | Activar o desactivar productos y ajustar stock. Ante un ajuste basado en datos desactualizados, revisar las existencias antes de reintentar. |
 | HU-08–09 · Carrito | Agregar y quitar productos, cambiar cantidades y revisar avisos de precio o disponibilidad. El carrito no reserva inventario. |
-| HU-10 · Pedido | Confirmar como invitado para recoger y pagar en tienda. El pedido confirmado descuenta existencias; el reintento no duplica el pedido. |
+| HU-10 · Pedido | Confirmar como invitado para recoger y pagar en tienda. El pedido confirmado descuenta existencias. Reintentar una solicitud con el mismo código no crea otro pedido. |
 | HU-11–12 · Gestión de pedidos | Consultar pedidos como administrador, registrar cambios de estado y cancelar con restitución única de inventario. |
 | HU-13 · Búsqueda | Buscar por nombre y combinar con un filtro de categoría en el catálogo público. |
 
@@ -147,6 +148,8 @@ npm install --package-lock=false
 cp -n .env.example .env
 ```
 
+Para el backend usa el comando anterior: el archivo de bloqueo de dependencias aún no está sincronizado y `npm ci` falla en ese directorio. En el frontend sí se usa `npm ci`.
+
 Crea una base vacía llamada `ecompacific` en MySQL (por ejemplo, ejecuta `CREATE DATABASE ecompacific CHARACTER SET utf8mb4;` desde una sesión con permisos) y usa una cuenta local con permisos sobre ella para aplicar las migraciones. En el `.env` que acabas de preparar, completa `DB_USER` y `DB_PASSWORD` con los valores de esa cuenta. Ajusta `DB_HOST`, `DB_PORT` o `DB_NAME` si tu instalación es distinta.
 
 Cambia `JWT_SECRET` y `JWT_REFRESH_SECRET` por dos valores distintos de al menos 32 caracteres. Puedes ejecutar `openssl rand -hex 32` dos veces para generarlos. El ejemplo del backend trae el puerto 4200: cambia el origen a 5173 en ambas líneas del archivo:
@@ -202,7 +205,7 @@ Si 5173 ya está ocupado y decides usar otro puerto, actualiza también `CORS_OR
 ## Documentación y seguimiento
 
 - [Wiki de EcomPacific](https://github.com/brayanrodallega/EcomPacific/wiki): visión, requisitos, arquitectura, modelo de datos, cronograma y evidencias.
-- [Documentos técnicos](docs/): [validación del detalle](docs/HU-02-validacion-detalle.md), [autenticación administrativa](docs/backend/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/backend/HU-05-consulta-y-edicion-productos.md).
+- [Documentos técnicos](docs/): [validación del detalle](docs/backend/HU-02-validacion-detalle.md), [autenticación administrativa](docs/backend/HU-03-autenticacion-administrativa.md) y [contrato de edición de productos](docs/backend/HU-05-consulta-y-edicion-productos.md).
 - [Tablero de trabajo](https://github.com/users/brayanrodallega/projects/5/views/1): sprints y estado de historias y subtareas.
 - [GitHub Issues](https://github.com/brayanrodallega/EcomPacific/issues): historias, tareas y criterios de aceptación.
 - [Pull requests](https://github.com/brayanrodallega/EcomPacific/pulls): revisión e integración de cambios.
