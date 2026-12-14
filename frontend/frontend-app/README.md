@@ -1,75 +1,51 @@
-# React + TypeScript + Vite
+# EcoPacific: frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interfaz web de EcoPacific, hecha con React 19, TypeScript, Vite y React Router. Consume la API REST de NestJS; el navegador no se conecta directamente a MySQL.
 
-Currently, two official plugins are available:
+[Abrir demo](https://ecopacific-frontend.up.railway.app/) · [Guía general](../../README.md) · [Backend](../../backend/README.md) · [Railway](https://github.com/brayanrodallega/EcomPacific/wiki/Despliegue-en-Railway)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Qué se puede hacer
 
-## React Compiler
+- Buscar productos por nombre, filtrarlos por categoría y abrir la ficha para ver precio y disponibilidad.
+- Agregar productos al carrito, revisar cambios de precio o stock y preparar un pedido para recoger y pagar en tienda. El carrito no reserva inventario.
+- Con una cuenta administrativa, crear y editar productos, ajustar stock, controlar visibilidad y gestionar pedidos y sus estados.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Ejecutar en local
 
-## Expanding the ESLint configuration
+Con Node.js 24 LTS, primero arranca el [backend](../../backend/README.md#ejecutar-en-local). Luego, desde la raíz del repositorio:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cd frontend/frontend-app
+npm ci
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Crea `.env.local` en este directorio:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```dotenv
+VITE_API_BASE_URL=http://localhost:3000/api
 ```
+
+Arranca Vite:
+
+```bash
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Abre [`http://localhost:5173`](http://localhost:5173). `CORS_ORIGIN` del backend debe coincidir con el origen del navegador. Usa `VITE_ECO_MODE=mock` solo para trabajar con datos simulados; ese modo no registra pedidos. Las variables `VITE_*` se publican en el navegador y no deben contener secretos.
+
+## Navegación y verificación
+
+| Ruta | Uso |
+| --- | --- |
+| `/`, `/productos/:id` | Catálogo y detalle del producto. |
+| `/carrito` | Carrito y confirmación contraentrega. |
+| `/login` | Acceso administrativo. |
+| `/admin/productos` | Gestión del catálogo, stock y visibilidad. |
+| `/admin/pedidos`, `/admin/pedidos/:id` | Listado, detalle e historial de pedidos administrativos. |
+
+```bash
+npm run lint
+npm run build
+```
+
+`src/pages` contiene las pantallas, `src/components` los elementos reutilizables y `src/services` la comunicación con la API. El despliegue público en Railway toma el código de `main`. Para probar la creación y cancelación de pedidos, usa una base local de prueba y datos ficticios.
