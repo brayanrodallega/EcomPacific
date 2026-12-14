@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { ProductosService } from '../services/productos.service';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
+import { FiltrosCatalogoDto } from '../dto/filtros-catalogo.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
@@ -34,14 +36,19 @@ export class ProductosController {
 
   @Publico()
   @Get()
-  @ApiOperation({ summary: 'Obtener catálogo de productos activos' })
+  @ApiOperation({
+    summary:
+      'Obtener catálogo de productos activos con búsqueda y filtro por categoría',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de productos activos',
     type: [ProductoRespuestaDto],
   })
-  async obtenerTodos(): Promise<ProductoRespuestaDto[]> {
-    return this.servicioProductos.obtenerTodos();
+  async obtenerTodos(
+    @Query() filtros: FiltrosCatalogoDto,
+  ): Promise<ProductoRespuestaDto[]> {
+    return this.servicioProductos.obtenerTodos(filtros);
   }
 
   @Get('admin')

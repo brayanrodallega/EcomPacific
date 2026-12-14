@@ -157,3 +157,36 @@ describe('ProductosService con CategoriasService', () => {
     expect(actualizarConInventario).not.toHaveBeenCalled();
   });
 });
+
+describe('ProductosService.obtenerTodos', () => {
+  it('pasa la búsqueda y la categoría al repositorio', async () => {
+    const obtenerTodosActivos = jest.fn().mockResolvedValue([crearProducto(true)]);
+    const repositorio = { obtenerTodosActivos } as unknown as ProductoRepository;
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
+
+    const resultado = await servicio.obtenerTodos({
+      buscar: 'teclado',
+      idCategoria: 1,
+    });
+
+    expect(obtenerTodosActivos).toHaveBeenCalledWith({
+      buscar: 'teclado',
+      idCategoria: 1,
+    });
+    expect(resultado).toHaveLength(1);
+    expect(resultado[0].categoria).toBe('Tecnología');
+  });
+
+  it('restaura el catálogo completo cuando no hay filtros', async () => {
+    const obtenerTodosActivos = jest.fn().mockResolvedValue([crearProducto(true)]);
+    const repositorio = { obtenerTodosActivos } as unknown as ProductoRepository;
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
+
+    await servicio.obtenerTodos({});
+
+    expect(obtenerTodosActivos).toHaveBeenCalledWith({
+      buscar: undefined,
+      idCategoria: undefined,
+    });
+  });
+});
