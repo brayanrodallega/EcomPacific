@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
-import { Op, WhereOptions, col, fn, where as condicionWhere } from 'sequelize';
+import { Op, Transaction, WhereOptions, col, fn, where as condicionWhere } from 'sequelize';
 import { Producto } from '../entities/producto.entity';
 import { Inventario } from '@modules/inventario/entities/inventario.entity';
 import { Categoria } from '@modules/categorias/entities/categoria.entity';
@@ -60,8 +60,6 @@ export class ProductoRepository {
     private readonly modeloProducto: typeof Producto,
     @Inject(getModelToken(Inventario))
     private readonly modeloInventario: typeof Inventario,
-    @Inject(getModelToken(Categoria))
-    private readonly modeloCategoria: typeof Categoria,
   ) {}
 
   async obtenerTodosActivos(
@@ -109,25 +107,27 @@ export class ProductoRepository {
     });
   }
 
+  async buscarPorIdsConBloqueo(
+    ids: number[],
+    transaccion: Transaction,
+  ): Promise<Producto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.modeloProducto.findAll({
+      where: { id: { [Op.in]: ids } },
+      order: [['id', 'ASC']],
+      transaction: transaccion,
+      lock: transaccion.LOCK.UPDATE,
+    });
+  }
+
   async obtenerTodosParaAdministracion(): Promise<Producto[]> {
     return this.modeloProducto.findAll({
       attributes: ['id', 'nombre', 'precio', 'activo'],
       order: [['id', 'DESC']],
     });
-  }
-
-  async obtenerCategorias(): Promise<Categoria[]> {
-    return this.modeloCategoria.findAll({
-      attributes: ['id', 'nombre'],
-      order: [['nombre', 'ASC'], ['id', 'ASC']],
-    });
-  }
-
-  async categoriaExiste(idCategoria: number): Promise<boolean> {
-    const total = await this.modeloCategoria.count({
-      where: { id: idCategoria },
-    });
-    return total > 0;
   }
 
   async crearConInventario(
