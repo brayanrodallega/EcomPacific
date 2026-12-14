@@ -29,6 +29,7 @@ export type OrderHistoryEntry = {
 export type OrderDetail = OrderSummary & {
   detalles: OrderLine[]
   historial: OrderHistoryEntry[]
+  transicionesDisponibles: string[]
 }
 
 export function listOrders(token: string, signal?: AbortSignal) {
@@ -72,5 +73,16 @@ export function createOrder(input: CreateOrderInput) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
+  })
+}
+
+export function changeOrderStatus(id: string, estado: string, token: string) {
+  return api<OrderDetail>(`/pedidos/${encodeURIComponent(id)}/estado`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ estado }),
   })
 }

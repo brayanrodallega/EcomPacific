@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ApiError } from '../services/api'
 import { readSession } from '../services/authService'
-import { getOrder } from '../services/orderService'
+import { changeOrderStatus, getOrder } from '../services/orderService'
 import type { OrderDetail } from '../services/orderService'
 import './AdminOrderDetailPage.css'
 
@@ -24,8 +25,14 @@ export function AdminOrderDetailPage() {
   const accessToken = readSession()?.accessToken
   const [view, setView] = useState<ViewState>()
   const [refreshKey, setRefreshKey] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const [actionError, setActionError] = useState('')
   const current = view?.id === id && view.key === refreshKey ? view : undefined
-  const retry = useCallback(() => setRefreshKey(key => key + 1), [])
+  const retry = useCallback(() => {
+    setActionError('')
+    setRefreshKey(key => key + 1)
+  }, [])
 
   useEffect(() => {
     if (!accessToken) return
@@ -39,6 +46,33 @@ export function AdminOrderDetailPage() {
   }, [id, refreshKey, accessToken])
 
   const order = current?.order
+  async function updateStatus(status: string) {
+    if (!order || savingRef.current || !order.transicionesDisponibles?.includes(status)) return
+    if (status.toLowerCase() === 'cancelado' && !window.confirm('¿Confirmas que deseas cancelar este pedido? Esta acción no se puede deshacer.')) return
+
+    const session = readSession()
+    if (!session) {
+      setActionError('Tu sesión expiró. Inicia sesión nuevamente para cambiar el estado.')
+      return
+    }
+
+    savingRef.current = true
+    setSaving(true)
+    setActionError('')
+    try {
+      const updated = await changeOrderStatus(id, status, session.accessToken)
+      setView({ id, key: refreshKey, order: updated })
+    } catch (error) {
+      const message = error instanceof ApiError && error.status === 409
+        ? 'El pedido cambió o esa transición ya no está disponible. Recarga el detalle para ver su estado actual.'
+        : error instanceof Error ? error.message : 'No se pudo actualizar el pedido.'
+      setActionError(message)
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
   return <section className="hu-card order-detail" aria-labelledby="order-title">
     <Link className="order-back" to="/admin/pedidos">← Volver a pedidos</Link>
     {!accessToken ? <div className="order-detail-state" role="alert"><h2 id="order-title">No pudimos cargar el pedido</h2><p>Tu sesión expiró. Inicia sesión nuevamente para consultar el pedido.</p></div> : !current ? <p role="status">Cargando pedido…</p> : current.error ? <div className="order-detail-state" role="alert">
@@ -63,6 +97,17 @@ export function AdminOrderDetailPage() {
           </tr>)}</tbody>
         </table></div> : <p>Este pedido no tiene productos registrados.</p>}
       </section>
+      <section className="order-section" aria-labelledby="order-status-title">
+        <h3 id="order-status-title">Estado del pedido</h3>
+        <p>Estado actual: <strong>{labelFor(order.estado)}</strong></p>
+        {order.transicionesDisponibles?.length ? <div className="hu-actions order-transitions" aria-label="Transiciones disponibles">
+          {order.transicionesDisponibles.map(status => <button key={status} className={`hu-button${status.toLowerCase() === 'cancelado' ? ' order-cancel' : ''}`} type="button" disabled={saving} onClick={() => void updateStatus(status)}>
+            {saving ? 'Actualizando…' : status.toLowerCase() === 'cancelado' ? 'Cancelar pedido' : `Cambiar a ${labelFor(status)}`}
+          </button>)}
+        </div> : <p className="order-final-state">Este pedido no tiene más cambios de estado disponibles.</p>}
+        {actionError && <p className="order-error" role="alert">{actionError} <button className="order-reload" type="button" onClick={retry}>Recargar estado</button></p>}
+      </section>
+
       <section className="order-section" aria-labelledby="order-history-title">
         <h3 id="order-history-title">Historial de estados</h3>
         {order.historial.length ? <ol className="order-history">{order.historial.map((entry, index) => <li key={`${entry.fechaCambio}-${index}`}>

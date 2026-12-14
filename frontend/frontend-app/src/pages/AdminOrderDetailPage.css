@@ -20,3 +20,11 @@
 .order-detail-state{min-height:150px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;color:#64776e}
 .order-detail-state h2,.order-detail-state p{margin:0}.order-detail-state h2{color:#17382e}
 @media(max-width:600px){.auth-screen .order-detail{padding:19px 16px}.order-heading{flex-direction:column}.order-summary{gap:14px 10px}.order-summary dd{font-size:14px}}
+
+.order-transitions{flex-wrap:wrap;margin-top:12px}
+.order-transitions .order-cancel{background:#a52e29;color:#fff;border-color:#a52e29}
+.order-transitions .order-cancel:hover:not(:disabled){background:#86231e}
+.order-transitions button:disabled{opacity:.6;cursor:wait}
+.order-final-state{color:#526251}
+.order-error{color:#8c302c}
+.order-reload{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
