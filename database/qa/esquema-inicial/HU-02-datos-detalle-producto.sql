@@ -9,14 +9,14 @@
 -- BASE DE DATOS : e_commercePacific (esquema base ya creado). Usar una BASE DE
 --                 PRUEBAS / LOCAL; nunca produccion.
 -- REQUISITOS    : MySQL 8.0+.
--- DEPENDENCIAS  : HU-01.sql ejecutado antes (crea los 3 productos, la categoria y el
+-- DEPENDENCIAS  : HU-01-datos-catalogo.sql ejecutado antes (crea los 3 productos, la categoria y el
 --                 inventario). Este script NO crea productos nuevos.
 -- QUE MODIFICA  : Solo los 3 productos de la HU-01, y unicamente los campos que esten
 --                 vacios (descripcion, marca, imagen, categoria). No pisa valores existentes.
 -- RE-EJECUTABLE : Si (no duplica datos; solo rellena lo que falte).
--- COMO EJECUTAR : 1) mysql -u root -p < eccomercePacific.sql
---                 2) mysql -u root -p < HU-01.sql
---                 3) mysql -u root -p < HU-02_datos_prueba_detalle_producto.sql
+-- COMO EJECUTAR : 1) mysql -u root -p < database/esquema/esquema-inicial.sql
+--                 2) mysql -u root -p < database/qa/esquema-inicial/HU-01-datos-catalogo.sql
+--                 3) mysql -u root -p < database/qa/esquema-inicial/HU-02-datos-detalle-producto.sql
 -- RESTAURAR     : volver a cargar el esquema y HU-01 en una base limpia (el script de la
 --                 HU-01 no es re-ejecutable por si solo, ver nota al final).
 -- =====================================================================
@@ -30,7 +30,7 @@ SET @idActivoStock    = (SELECT MAX(idProducto) FROM Producto WHERE nombre = 'Pr
 SET @idActivoSinStock = (SELECT MAX(idProducto) FROM Producto WHERE nombre = 'Producto activo sin stock');
 SET @idInactivo       = (SELECT MAX(idProducto) FROM Producto WHERE nombre = 'Producto inactivo');
 
--- 1.1 Comprobacion: debe mostrar los 3 IDs (si alguno es NULL, falta ejecutar HU-01.sql)
+-- 1.1 Comprobacion: debe mostrar los 3 IDs (si alguno es NULL, falta ejecutar HU-01-datos-catalogo.sql)
 SELECT @idActivoStock AS idActivoConStock, @idActivoSinStock AS idActivoAgotado, @idInactivo AS idInactivo;
 
 -- Categoria usada por los productos de la HU-01 (para completar los que no tengan)
