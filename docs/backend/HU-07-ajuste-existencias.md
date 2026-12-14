@@ -54,9 +54,8 @@ datos comerciales.
   - `0` unidades → `disponible: false` (agotado), pero el producto sigue en el
     catálogo si está activo.
   - Más de `0` unidades → `disponible: true`.
-- El registro de pedidos todavía no está integrado. Por eso la prueba de
-  concurrencia con ventas/órdenes queda **pendiente** y no se marca como
-  aprobada. El bloqueo de fila ya deja la base preparada para esa integración.
+- La concurrencia con pedidos se verificó en el sprint 4, cuando se integró el
+  registro de pedidos (ver "Concurrencia con pedidos" más abajo).
 
 ## Pruebas automatizadas
 
@@ -222,10 +221,31 @@ Campo extra `precio`:
 Cubierto por prueba unitaria: el servicio responde `409 Conflict` con el mensaje
 `El producto con ID <id> no tiene un registro de inventario asociado`.
 
-## Prueba pendiente
+## Concurrencia con pedidos (prueba pendiente, cerrada en sprint 4)
 
-- **Concurrencia con pedidos:** pendiente hasta que el registro de pedidos esté
-  integrado. No se marca como aprobada.
+Esta prueba quedó pendiente porque no existía el registro de pedidos. Se hizo
+con el registro de pedidos de HU-10, sobre una base limpia con todas las
+migraciones y seeders, servidor con `NODE_ENV=production`. En cada ronda el
+ajuste y el pedido se enviaron al mismo tiempo (`Promise.all`).
+
+| # | Escenario | Resultados válidos | Obtenido |
+| ---: | --- | --- | --- |
+| 1 | 20 rondas: stock 10, ajuste a 6 y pedido de 3 a la vez | Stock final 6 (el pedido entra primero y el ajuste fija 6) o 3 (el ajuste entra primero y el pedido descuenta 3); sin errores `5xx` | 19 rondas en 3, 1 ronda en 6, 0 errores ✅ |
+| 2 | 20 rondas: stock 1, ajuste a 0 y pedido de la última unidad a la vez | Stock final 0 siempre; el pedido entra (`201`) o se rechaza (`409`) | 1 vendida, 19 rechazadas con `409`, nunca negativo ✅ |
+| 3 | Stock 5 y tres pedidos de 2 unidades a la vez | 2 aceptados, 1 rechazado, stock 1 | 2 aceptados, stock 1 ✅ |
+
+Conclusiones:
+
+- El ajuste y la venta bloquean la misma fila de inventario
+  (`SELECT ... FOR UPDATE`), así que nunca se intercalan: el resultado siempre
+  corresponde a uno de los dos órdenes posibles.
+- No hubo sobreventa, stock negativo, errores `500` ni pedidos con descuento
+  parcial.
+- El ajuste fija un valor absoluto. Si una venta entra justo antes, el ajuste la
+  sobrescribe (ronda con resultado 6 del escenario 1). Es el comportamiento
+  esperado de un conteo físico, pero el administrador no recibe aviso de que el
+  stock cambió desde que lo consultó. Detectarlo requeriría enviar el valor
+  leído y rechazar el ajuste si ya no coincide.
 
 ## Conclusión
 
@@ -239,3 +259,4 @@ La HU-07 cumple lo pedido:
   inventario (`409`).
 - Un error no altera el inventario.
 - Los datos comerciales permanecen intactos.
+- Un ajuste simultáneo con pedidos no produce sobreventa ni stock negativo.
