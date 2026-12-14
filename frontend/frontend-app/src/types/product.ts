@@ -1,5 +1,6 @@
 export interface Product {
   id: string
+  active?: boolean
   name: string
   category: string
   price: number
