@@ -101,3 +101,12 @@ export function acceptCartSnapshot(product: Product) {
 export function removeCartLine(id: string) {
   return saveCart(lines.filter(line => line.id !== id))
 }
+
+export function clearCartSnapshot(snapshot: readonly CartLine[]): 'cleared' | 'changed' | 'not-persisted' {
+  const unchanged = lines.length === snapshot.length && lines.every((line, index) => {
+    const submitted = snapshot[index]
+    return submitted && line.id === submitted.id && line.quantity === submitted.quantity && line.unitPrice === submitted.unitPrice
+  })
+  if (!unchanged) return 'changed'
+  return saveCart(emptyCart) ? 'cleared' : 'not-persisted'
+}

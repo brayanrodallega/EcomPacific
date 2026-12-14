@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { ProductosService } from '../services/productos.service';
 import { ProductoRespuestaDto } from '../dto/producto-respuesta.dto';
+import { FiltrosCatalogoDto } from '../dto/filtros-catalogo.dto';
 import { ProductoDetalleRespuestaDto } from '../dto/producto-detalle-respuesta.dto';
 import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
@@ -34,14 +36,19 @@ export class ProductosController {
 
   @Publico()
   @Get()
-  @ApiOperation({ summary: 'Obtener catálogo de productos activos' })
+  @ApiOperation({
+    summary:
+      'Obtener catálogo de productos activos con búsqueda y filtro por categoría',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de productos activos',
     type: [ProductoRespuestaDto],
   })
-  async obtenerTodos(): Promise<ProductoRespuestaDto[]> {
-    return this.servicioProductos.obtenerTodos();
+  async obtenerTodos(
+    @Query() filtros: FiltrosCatalogoDto,
+  ): Promise<ProductoRespuestaDto[]> {
+    return this.servicioProductos.obtenerTodos(filtros);
   }
 
   @Get('admin')
@@ -108,7 +115,7 @@ export class ProductosController {
   @ApiResponse({ status: 404, description: 'Producto no encontrado' })
   @ApiResponse({
     status: 409,
-    description: 'El producto no tiene un registro de inventario asociado',
+    description: 'Inventario inexistente o desactualizado desde la lectura',
   })
   async ajustarExistencias(
     @Param('id', ParseIntPipe) id: number,
@@ -155,6 +162,7 @@ export class ProductosController {
   @ApiResponse({ status: 401, description: 'Token inválido o expirado' })
   @ApiResponse({ status: 403, description: 'El usuario no es administrador' })
   @ApiResponse({ status: 404, description: 'Producto no encontrado' })
+  @ApiResponse({ status: 409, description: 'Las existencias cambiaron desde la lectura' })
   async actualizar(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ActualizarProductoDto,

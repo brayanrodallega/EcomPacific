@@ -3,9 +3,15 @@ import { validate } from 'class-validator';
 import { ActualizarExistenciasDto } from './actualizar-existencias.dto';
 
 describe('ActualizarExistenciasDto', () => {
+  it('rechaza cambios sin existencias originales', async () => {
+    const dto = plainToInstance(ActualizarExistenciasDto, { cantidadDisponible: 4 });
+    expect((await validate(dto)).map(error => error.property)).toContain('cantidadDisponibleEsperada');
+  });
+
   it('acepta cero existencias', async () => {
     const dto = plainToInstance(ActualizarExistenciasDto, {
       cantidadDisponible: 0,
+      cantidadDisponibleEsperada: 10,
     });
 
     await expect(validate(dto)).resolves.toHaveLength(0);
@@ -14,6 +20,7 @@ describe('ActualizarExistenciasDto', () => {
   it('acepta un entero positivo', async () => {
     const dto = plainToInstance(ActualizarExistenciasDto, {
       cantidadDisponible: 15,
+      cantidadDisponibleEsperada: 10,
     });
 
     await expect(validate(dto)).resolves.toHaveLength(0);
@@ -22,6 +29,7 @@ describe('ActualizarExistenciasDto', () => {
   it('convierte cadenas numéricas antes de validar', async () => {
     const dto = plainToInstance(ActualizarExistenciasDto, {
       cantidadDisponible: '12',
+      cantidadDisponibleEsperada: 10,
     });
 
     await expect(validate(dto)).resolves.toHaveLength(0);
@@ -31,6 +39,7 @@ describe('ActualizarExistenciasDto', () => {
   it('acepta la cadena "0"', async () => {
     const dto = plainToInstance(ActualizarExistenciasDto, {
       cantidadDisponible: '0',
+      cantidadDisponibleEsperada: 10,
     });
 
     await expect(validate(dto)).resolves.toHaveLength(0);

@@ -1,8 +1,18 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { ConflictException, Injectable, Inject } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
+import { Op, Transaction, WhereOptions, col, fn, where as condicionWhere } from 'sequelize';
 import { Producto } from '../entities/producto.entity';
 import { Inventario } from '@modules/inventario/entities/inventario.entity';
 import { Categoria } from '@modules/categorias/entities/categoria.entity';
+
+export interface FiltrosCatalogoProductos {
+  buscar?: string;
+  idCategoria?: number;
+}
+
+function escaparComodines(texto: string): string {
+  return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
+}
 
 export interface DatosNuevoProducto {
   nombre: string;
@@ -41,7 +51,11 @@ export interface DatosActualizarInventario {
 export type ResultadoActualizarExistencias =
   | { estado: 'actualizado'; producto: Producto }
   | { estado: 'producto-no-encontrado' }
-  | { estado: 'inventario-no-encontrado' };
+  | { estado: 'inventario-no-encontrado' }
+  | { estado: 'existencias-desactualizadas' };
+
+export const MENSAJE_EXISTENCIAS_DESACTUALIZADAS =
+  'Las existencias cambiaron desde que abriste el producto. Recarga el detalle y revisa el ajuste antes de guardar.';
 
 @Injectable()
 export class ProductoRepository {
@@ -50,18 +64,34 @@ export class ProductoRepository {
     private readonly modeloProducto: typeof Producto,
     @Inject(getModelToken(Inventario))
     private readonly modeloInventario: typeof Inventario,
-    @Inject(getModelToken(Categoria))
-    private readonly modeloCategoria: typeof Categoria,
   ) {}
 
-  async obtenerTodosActivos(): Promise<Producto[]> {
+  async obtenerTodosActivos(
+    filtros: FiltrosCatalogoProductos = {},
+  ): Promise<Producto[]> {
+    const condiciones: WhereOptions[] = [{ activo: true }];
+
+    if (filtros.buscar) {
+      const patron = `%${escaparComodines(filtros.buscar.toLowerCase())}%`;
+      condiciones.push(
+        condicionWhere(fn('LOWER', col('Producto.nombre')), {
+          [Op.like]: patron,
+        }) as unknown as WhereOptions,
+      );
+    }
+
+    if (filtros.idCategoria) {
+      condiciones.push({ idCategoria: filtros.idCategoria });
+    }
+
     return this.modeloProducto.findAll({
-      where: {
-        activo: true,
-      },
+      where: condiciones.length === 1 ? condiciones[0] : { [Op.and]: condiciones },
       include: [
         {
           model: Inventario,
+        },
+        {
+          model: Categoria,
         },
       ],
       order: [['id', 'DESC']],
@@ -81,25 +111,27 @@ export class ProductoRepository {
     });
   }
 
+  async buscarPorIdsConBloqueo(
+    ids: number[],
+    transaccion: Transaction,
+  ): Promise<Producto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.modeloProducto.findAll({
+      where: { id: { [Op.in]: ids } },
+      order: [['id', 'ASC']],
+      transaction: transaccion,
+      lock: transaccion.LOCK.UPDATE,
+    });
+  }
+
   async obtenerTodosParaAdministracion(): Promise<Producto[]> {
     return this.modeloProducto.findAll({
       attributes: ['id', 'nombre', 'precio', 'activo'],
       order: [['id', 'DESC']],
     });
-  }
-
-  async obtenerCategorias(): Promise<Categoria[]> {
-    return this.modeloCategoria.findAll({
-      attributes: ['id', 'nombre'],
-      order: [['nombre', 'ASC'], ['id', 'ASC']],
-    });
-  }
-
-  async categoriaExiste(idCategoria: number): Promise<boolean> {
-    const total = await this.modeloCategoria.count({
-      where: { id: idCategoria },
-    });
-    return total > 0;
   }
 
   async crearConInventario(
@@ -170,6 +202,7 @@ export class ProductoRepository {
   async actualizarExistencias(
     id: number,
     cantidadDisponible: number,
+    cantidadDisponibleEsperada: number,
   ): Promise<ResultadoActualizarExistencias> {
     const conexion = this.modeloProducto.sequelize;
 
@@ -198,6 +231,10 @@ export class ProductoRepository {
         return { estado: 'inventario-no-encontrado' };
       }
 
+      if (Number(inventario.cantidadDisponible) !== cantidadDisponibleEsperada) {
+        return { estado: 'existencias-desactualizadas' };
+      }
+
       await inventario.update({ cantidadDisponible } as never, {
         transaction: transaccion,
       });
@@ -219,6 +256,7 @@ export class ProductoRepository {
     id: number,
     datosProducto: DatosActualizarProducto,
     datosInventario: DatosActualizarInventario,
+    cantidadDisponibleEsperada?: number,
   ): Promise<Producto | null> {
     const conexion = this.modeloProducto.sequelize;
 
@@ -229,6 +267,7 @@ export class ProductoRepository {
     return conexion.transaction(async (transaccion) => {
       const producto = await this.modeloProducto.findByPk(id, {
         transaction: transaccion,
+        lock: transaccion.LOCK.UPDATE,
       });
 
       if (!producto) {
@@ -246,7 +285,16 @@ export class ProductoRepository {
           where: { idProducto: id },
           order: [['id', 'ASC']],
           transaction: transaccion,
+          lock: transaccion.LOCK.UPDATE,
         });
+
+        // La excepción revierte también cualquier cambio comercial de este PATCH.
+        if (
+          datosInventario.cantidadDisponible !== undefined &&
+          Number(inventario?.cantidadDisponible ?? 0) !== cantidadDisponibleEsperada
+        ) {
+          throw new ConflictException(MENSAJE_EXISTENCIAS_DESACTUALIZADAS);
+        }
 
         if (inventario) {
           await inventario.update(datosInventario as never, {

@@ -23,13 +23,15 @@ PATCH /api/productos/:id/existencias
 
 | Campo | Tipo | Obligatorio | Regla |
 |---|---|---|---|
-| `cantidadDisponible` | entero | Sí | Mayor o igual que 0 |
+| `cantidadDisponible` | entero | Sí | Nueva cantidad, entre 0 y 2147483647 |
+| `cantidadDisponibleEsperada` | entero | Sí | Cantidad que mostró `GET /api/productos/:id/detalle` |
 
 Ejemplo:
 
 ```json
 {
-  "cantidadDisponible": 15
+  "cantidadDisponible": 15,
+  "cantidadDisponibleEsperada": 10
 }
 ```
 
@@ -54,9 +56,8 @@ datos comerciales.
   - `0` unidades → `disponible: false` (agotado), pero el producto sigue en el
     catálogo si está activo.
   - Más de `0` unidades → `disponible: true`.
-- El registro de pedidos todavía no está integrado. Por eso la prueba de
-  concurrencia con ventas/órdenes queda **pendiente** y no se marca como
-  aprobada. El bloqueo de fila ya deja la base preparada para esa integración.
+- La concurrencia con pedidos se verificó en el sprint 4, cuando se integró el
+  registro de pedidos (ver "Concurrencia con pedidos" más abajo).
 
 ## Pruebas automatizadas
 
@@ -84,7 +85,9 @@ Para HU-07 se cubren:
 - DTO: rechaza `""`, `"   "`, `false` y `true` sin convertirlos a `0` o `1`, y
   verifica que el valor original no se transforme.
 
-## Pruebas manuales contra la API
+## Pruebas manuales originales contra la API
+
+Estos resultados son anteriores al guardado condicional. Para repetirlos con el contrato actual, envía también `cantidadDisponibleEsperada` para toda operación de stock.
 
 Servidor con `npm run build` y `PORT=3002 node dist/src/main`. Base de datos
 `ecompacific`, producto `1` (Teclado Mecánico RGB, precio 240000, stock inicial 15).
@@ -222,20 +225,16 @@ Campo extra `precio`:
 Cubierto por prueba unitaria: el servicio responde `409 Conflict` con el mensaje
 `El producto con ID <id> no tiene un registro de inventario asociado`.
 
-## Prueba pendiente
+## Concurrencia con pedidos
 
-- **Concurrencia con pedidos:** pendiente hasta que el registro de pedidos esté
-  integrado. No se marca como aprobada.
+Tanto el ajuste dedicado como la edición general comparan la cantidad informada con la fila de inventario que está bloqueada por la transacción. Si un pedido ya descontó unidades, el ajuste con una lectura antigua devuelve `409`. En la edición general se revierten también los demás campos de la misma petición. La interfaz indica que se debe recargar y revisar el ajuste; no reintenta automáticamente.
 
-## Conclusión
+Si el ajuste válido se aplica primero, el pedido se calcula sobre la nueva cantidad. Si el pedido se aplica primero, el ajuste anterior se rechaza: no se recuperan las unidades vendidas por sobrescritura. Los ajustes sin cambios de cantidad conservan el contrato habitual de edición.
 
-La HU-07 cumple lo pedido:
+### Reproducción en QA
 
-- Solo un administrador autenticado puede ajustar existencias.
-- Se guarda un entero mayor o igual que cero.
-- Los valores vacíos, con solo espacios o booleanos se rechazan con `400` en
-  lugar de convertirse silenciosamente a `0` o `1`.
-- La escritura es atómica y detecta el caso incompatible de producto sin
-  inventario (`409`).
-- Un error no altera el inventario.
-- Los datos comerciales permanecen intactos.
+1. En una base desechable, configura un producto activo con 2 unidades y abre su detalle administrativo.
+2. Crea por separado un pedido válido de 1 unidad.
+3. Envía `{"cantidadDisponible":4,"cantidadDisponibleEsperada":2}` por cada ruta de ajuste en rondas separadas: debe responder `409` y quedar 1 unidad.
+4. Vuelve a leer el detalle, revisa la cantidad y ajusta informando `cantidadDisponibleEsperada: 1`: debe responder `200` y quedar 4 unidades.
+5. Repite enviando compra y ajuste a la vez desde la base de 2 unidades. Los resultados consistentes son ajuste aceptado y 3 unidades finales, o ajuste rechazado y 1 unidad final.
