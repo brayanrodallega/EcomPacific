@@ -8,7 +8,7 @@ import { getProduct } from '../services/productService'
 import type { Product } from '../types/product'
 import { ApiError, isDemo } from '../services/api'
 import { createOrder } from '../services/orderService'
-import type { CreatedOrder } from '../services/orderService'
+import type { CreatedOrder, CreateOrderInput } from '../services/orderService'
 import './CartPage.css'
 
 type Check = { kind: 'ok'; product: Product } | { kind: 'missing' } | { kind: 'failed' }
@@ -23,6 +23,7 @@ function newRequestCode() {
   const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
+type PendingOrder = { payload: CreateOrderInput; snapshot: CartLine[] }
 type Confirmation = { order: CreatedOrder; cartResult: ReturnType<typeof clearCartSnapshot> }
 const unsaved = 'Se actualizó en esta pestaña, pero el navegador no permitió guardar la selección para la próxima visita.'
 
@@ -45,7 +46,9 @@ export function CartPage() {
   const [submitting, setSubmitting] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation>()
-  const requestCode = useRef<string | null>(null)
+  const pendingOrder = useRef<PendingOrder | null>(null)
+  const sending = useRef(false)
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
   const current = checks?.key === key && checks.attempt === attempt ? checks : undefined
   const total = lines.reduce((sum, line) => {
     const check = current?.byId.get(line.id)
@@ -56,7 +59,7 @@ export function CartPage() {
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting || !current || requiresReview || lines.length === 0) return
+    if (sending.current || pendingOrder.current || !current || requiresReview || lines.length === 0) return
     const nombreComprador = buyerName.trim()
     const telefonoComprador = buyerPhone.trim()
     if (!nombreComprador || nombreComprador.length > 150) {
@@ -81,18 +84,39 @@ export function CartPage() {
       return
     }
 
-    requestCode.current ??= newRequestCode()
+    const submission = {
+      payload: { nombreComprador, telefonoComprador, items, codigoSolicitud: newRequestCode() },
+      snapshot: lines.map(line => ({ ...line })),
+    }
+    pendingOrder.current = submission
+    await sendOrder(submission)
+  }
+
+  async function sendOrder(submission: PendingOrder) {
+    if (sending.current) return
+    sending.current = true
     setSubmitting(true)
     setCheckoutError('')
     try {
-      const order = await createOrder({ nombreComprador, telefonoComprador, items, codigoSolicitud: requestCode.current })
-      const cartResult = clearCartSnapshot(lines)
+      const order = await createOrder(submission.payload)
+      const cartResult = clearCartSnapshot(submission.snapshot)
+      pendingOrder.current = null
+      setAwaitingConfirmation(false)
       setConfirmation({ order, cartResult })
     } catch (error) {
-      setCheckoutError(error instanceof ApiError
-        ? error.status === 409 ? `${error.message} Revisa las existencias y vuelve a validar el carrito.` : error.message
-        : 'No pudimos confirmar el pedido. Verifica tu conexión y vuelve a intentarlo; conservamos el carrito.')
+      if (error instanceof ApiError && [400, 409].includes(error.status)) {
+        pendingOrder.current = null
+        setAwaitingConfirmation(false)
+        setCheckoutError(error.status === 409
+          ? `${error.message} Revisa las existencias y vuelve a validar el carrito.`
+          : error.message)
+        if (error.status === 409) checkAgain(value => value + 1)
+      } else {
+        setAwaitingConfirmation(true)
+        setCheckoutError('No recibimos la confirmación. Reintenta el pedido original antes de enviar otro. Los cambios del carrito se conservarán.')
+      }
     } finally {
+      sending.current = false
       setSubmitting(false)
     }
   }
@@ -120,6 +144,14 @@ export function CartPage() {
       <h1>Tu carrito</h1>
       <p className="hu-sub">Revisa los productos y las cantidades antes de continuar.</p>
       {persistenceMessage && <p role="alert">{persistenceMessage}</p>}
+      {awaitingConfirmation && !confirmation && <section className="hu-card hu-state" aria-labelledby="pending-order-title">
+        <h2 id="pending-order-title">Pedido pendiente de confirmación</h2>
+        {checkoutError && <p className="checkout-error" role="alert">{checkoutError}</p>}
+        <button className="hu-button" type="button" disabled={submitting} onClick={() => {
+          if (pendingOrder.current) void sendOrder(pendingOrder.current)
+        }}>{submitting ? 'Consultando pedido…' : 'Reintentar pedido original'}</button>
+      </section>}
+      {!awaitingConfirmation && checkoutError && <p className="checkout-error" role="alert">{checkoutError}</p>}
       {confirmation ? <section className="hu-card hu-state order-confirmation" aria-labelledby="confirmation-title">
         <p className="order-confirmation-kicker">PEDIDO CONTRAENTREGA</p>
         <h2 id="confirmation-title">Tu pedido quedó registrado</h2>
@@ -135,7 +167,7 @@ export function CartPage() {
             <span>{item.nombreProducto} × {item.cantidad}</span><strong>{money.format(item.subtotal)}</strong>
           </li>)}</ul>
         </div>}
-        {confirmation.cartResult === 'changed' && <p role="status">El carrito cambió en otra pestaña mientras se confirmaba el pedido, por eso conservamos esos productos.</p>}
+        {confirmation.cartResult === 'changed' && <p role="status">El carrito cambió después del envío del pedido. Conservamos los productos de tu selección actual.</p>}
         {confirmation.cartResult === 'not-persisted' && <p role="alert">El carrito se vació en esta pestaña, pero el navegador no guardó el cambio para la próxima visita.</p>}
         <Link className="hu-button" to="/">Volver al catálogo</Link>
       </section> : lines.length === 0 ? <section className="hu-card hu-state">
@@ -176,8 +208,7 @@ export function CartPage() {
               </label>
             </fieldset>
             {isDemo && <p className="checkout-demo-note">Modo de demostración: no se pueden registrar pedidos reales.</p>}
-            {checkoutError && <p className="checkout-error" role="alert">{checkoutError}</p>}
-            <button className="hu-button checkout-submit" type="submit" disabled={submitting || !current || requiresReview || isDemo}>
+            <button className="hu-button checkout-submit" type="submit" disabled={submitting || awaitingConfirmation || !current || requiresReview || isDemo}>
               {submitting ? 'Confirmando pedido…' : 'Confirmar pedido contraentrega'}
             </button>
             <Link to="/">Seguir comprando</Link>
