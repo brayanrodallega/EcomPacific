@@ -1,8 +1,18 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
+import { Op, Transaction, WhereOptions, col, fn, where as condicionWhere } from 'sequelize';
 import { Producto } from '../entities/producto.entity';
 import { Inventario } from '@modules/inventario/entities/inventario.entity';
 import { Categoria } from '@modules/categorias/entities/categoria.entity';
+
+export interface FiltrosCatalogoProductos {
+  buscar?: string;
+  idCategoria?: number;
+}
+
+function escaparComodines(texto: string): string {
+  return texto.replace(/[\\%_]/g, (caracter) => `\\${caracter}`);
+}
 
 export interface DatosNuevoProducto {
   nombre: string;
@@ -50,18 +60,34 @@ export class ProductoRepository {
     private readonly modeloProducto: typeof Producto,
     @Inject(getModelToken(Inventario))
     private readonly modeloInventario: typeof Inventario,
-    @Inject(getModelToken(Categoria))
-    private readonly modeloCategoria: typeof Categoria,
   ) {}
 
-  async obtenerTodosActivos(): Promise<Producto[]> {
+  async obtenerTodosActivos(
+    filtros: FiltrosCatalogoProductos = {},
+  ): Promise<Producto[]> {
+    const condiciones: WhereOptions[] = [{ activo: true }];
+
+    if (filtros.buscar) {
+      const patron = `%${escaparComodines(filtros.buscar.toLowerCase())}%`;
+      condiciones.push(
+        condicionWhere(fn('LOWER', col('Producto.nombre')), {
+          [Op.like]: patron,
+        }) as unknown as WhereOptions,
+      );
+    }
+
+    if (filtros.idCategoria) {
+      condiciones.push({ idCategoria: filtros.idCategoria });
+    }
+
     return this.modeloProducto.findAll({
-      where: {
-        activo: true,
-      },
+      where: condiciones.length === 1 ? condiciones[0] : { [Op.and]: condiciones },
       include: [
         {
           model: Inventario,
+        },
+        {
+          model: Categoria,
         },
       ],
       order: [['id', 'DESC']],
@@ -81,25 +107,27 @@ export class ProductoRepository {
     });
   }
 
+  async buscarPorIdsConBloqueo(
+    ids: number[],
+    transaccion: Transaction,
+  ): Promise<Producto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.modeloProducto.findAll({
+      where: { id: { [Op.in]: ids } },
+      order: [['id', 'ASC']],
+      transaction: transaccion,
+      lock: transaccion.LOCK.UPDATE,
+    });
+  }
+
   async obtenerTodosParaAdministracion(): Promise<Producto[]> {
     return this.modeloProducto.findAll({
       attributes: ['id', 'nombre', 'precio', 'activo'],
       order: [['id', 'DESC']],
     });
-  }
-
-  async obtenerCategorias(): Promise<Categoria[]> {
-    return this.modeloCategoria.findAll({
-      attributes: ['id', 'nombre'],
-      order: [['nombre', 'ASC'], ['id', 'ASC']],
-    });
-  }
-
-  async categoriaExiste(idCategoria: number): Promise<boolean> {
-    const total = await this.modeloCategoria.count({
-      where: { id: idCategoria },
-    });
-    return total > 0;
   }
 
   async crearConInventario(

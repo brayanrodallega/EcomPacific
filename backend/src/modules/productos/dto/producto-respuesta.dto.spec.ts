@@ -44,4 +44,27 @@ describe('ProductoRespuestaDto', () => {
     expect(dto.cantidadDisponible).toBe(15);
     expect(dto.disponible).toBe(false);
   });
+
+  it('expone el identificador y el nombre de la categoría', () => {
+    const dto = ProductoRespuestaDto.desdeEntidad({
+      id: 1,
+      nombre: 'Teclado Mecánico RGB',
+      imagenUrl: null,
+      precio: 240000,
+      activo: true,
+      idCategoria: 1,
+      categoria: { id: 1, nombre: 'Tecnología' },
+      inventarios: [{ id: 1, cantidadDisponible: 15 }],
+    } as never);
+
+    expect(dto.idCategoria).toBe(1);
+    expect(dto.categoria).toBe('Tecnología');
+  });
+
+  it('deja la categoría en null cuando el producto no la tiene', () => {
+    const dto = ProductoRespuestaDto.desdeEntidad(crearProducto(true, [15]));
+
+    expect(dto.idCategoria).toBeNull();
+    expect(dto.categoria).toBeNull();
+  });
 });
