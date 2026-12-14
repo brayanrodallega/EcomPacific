@@ -16,11 +16,13 @@ import { CrearProductoDto } from '../dto/crear-producto.dto';
 import { ActualizarProductoDto } from '../dto/actualizar-producto.dto';
 import { ActualizarVisibilidadDto } from '../dto/actualizar-visibilidad.dto';
 import { ActualizarExistenciasDto } from '../dto/actualizar-existencias.dto';
+import { CategoriasService } from '@modules/categorias/services/categorias.service';
 
 @Injectable()
 export class ProductosService {
   constructor(
     private readonly repositorioProducto: ProductoRepository,
+    private readonly servicioCategorias: CategoriasService,
   ) {}
 
   async obtenerTodos(): Promise<ProductoRespuestaDto[]> {
@@ -46,11 +48,6 @@ export class ProductosService {
     }));
   }
 
-  async obtenerCategorias() {
-    const categorias = await this.repositorioProducto.obtenerCategorias();
-    return categorias.map(({ id, nombre }) => ({ id, nombre }));
-  }
-
   async buscarDetalleAdministrativo(
     id: number,
   ): Promise<ProductoAdministrativoDto> {
@@ -64,7 +61,7 @@ export class ProductosService {
   }
 
   async crear(dto: CrearProductoDto): Promise<ProductoDetalleRespuestaDto> {
-    const categoriaExiste = await this.repositorioProducto.categoriaExiste(
+    const categoriaExiste = await this.servicioCategorias.existe(
       dto.idCategoria,
     );
 
@@ -100,7 +97,7 @@ export class ProductosService {
     dto: ActualizarProductoDto,
   ): Promise<ProductoAdministrativoDto> {
     if (dto.idCategoria !== undefined) {
-      const categoriaExiste = await this.repositorioProducto.categoriaExiste(
+      const categoriaExiste = await this.servicioCategorias.existe(
         dto.idCategoria,
       );
 

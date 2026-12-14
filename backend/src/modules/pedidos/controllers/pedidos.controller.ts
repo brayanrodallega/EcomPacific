@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
 } from '@nestjs/common';
 import {
@@ -16,8 +17,10 @@ import {
 } from '@nestjs/swagger';
 import { Publico } from '@modules/autenticacion/decorators/publico.decorator';
 import { Roles } from '@modules/autenticacion/decorators/roles.decorator';
+import { UsuarioActual } from '@modules/autenticacion/decorators/usuario-actual.decorator';
 import { RolUsuario } from '@modules/autenticacion/entities/usuario.entity';
 import { CrearPedidoDto } from '../dto/crear-pedido.dto';
+import { CambiarEstadoPedidoDto } from '../dto/cambiar-estado-pedido.dto';
 import { PedidoCreadoRespuestaDto } from '../dto/pedido-creado-respuesta.dto';
 import {
   PedidoAdministrativoDto,
@@ -71,6 +74,36 @@ export class PedidosController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<PedidoDetalleAdministrativoDto> {
     return this.servicioPedidos.obtenerDetalle(id);
+  }
+
+  @Roles(RolUsuario.ADMIN)
+  @Patch(':id/estado')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Cambiar el estado de un pedido y registrar la auditoría',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Pedido actualizado con su historial de estados',
+    type: PedidoDetalleAdministrativoDto,
+  })
+  @ApiResponse({ status: 400, description: 'Estado solicitado inválido' })
+  @ApiResponse({
+    status: 403,
+    description: 'Se requiere el rol de administrador',
+  })
+  @ApiResponse({ status: 404, description: 'Pedido no encontrado' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Transición no permitida, pedido en estado terminal o inventario no disponible',
+  })
+  async cambiarEstado(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CambiarEstadoPedidoDto,
+    @UsuarioActual('sub') usuarioId: number,
+  ): Promise<PedidoDetalleAdministrativoDto> {
+    return this.servicioPedidos.cambiarEstado(id, dto, usuarioId);
   }
 
   @Publico()

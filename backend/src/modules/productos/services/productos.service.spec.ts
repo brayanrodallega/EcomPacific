@@ -1,6 +1,11 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ProductosService } from './productos.service';
 import { ProductoRepository } from '../repositories/producto.repository';
+import { CategoriasService } from '@modules/categorias/services/categorias.service';
 import { ProductoAdministrativoDto } from '../dto/producto-administrativo.dto';
 
 function crearProducto(activo: boolean) {
@@ -33,7 +38,7 @@ describe('ProductosService.cambiarVisibilidad', () => {
       .fn()
       .mockResolvedValue(crearProducto(false));
     const repositorio = { actualizarVisibilidad } as unknown as ProductoRepository;
-    const servicio = new ProductosService(repositorio);
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     const resultado = await servicio.cambiarVisibilidad(1, { activo: false });
 
@@ -48,7 +53,7 @@ describe('ProductosService.cambiarVisibilidad', () => {
       .fn()
       .mockResolvedValue(crearProducto(true));
     const repositorio = { actualizarVisibilidad } as unknown as ProductoRepository;
-    const servicio = new ProductosService(repositorio);
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     const resultado = await servicio.cambiarVisibilidad(1, { activo: true });
 
@@ -61,7 +66,7 @@ describe('ProductosService.cambiarVisibilidad', () => {
   it('lanza NotFoundException cuando el producto no existe', async () => {
     const actualizarVisibilidad = jest.fn().mockResolvedValue(null);
     const repositorio = { actualizarVisibilidad } as unknown as ProductoRepository;
-    const servicio = new ProductosService(repositorio);
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     await expect(
       servicio.cambiarVisibilidad(99, { activo: false }),
@@ -77,7 +82,7 @@ describe('ProductosService.ajustarExistencias', () => {
       .fn()
       .mockResolvedValue({ estado: 'actualizado', producto });
     const repositorio = { actualizarExistencias } as unknown as ProductoRepository;
-    const servicio = new ProductosService(repositorio);
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     const resultado = await servicio.ajustarExistencias(1, {
       cantidadDisponible: 0,
@@ -94,7 +99,7 @@ describe('ProductosService.ajustarExistencias', () => {
       .fn()
       .mockResolvedValue({ estado: 'producto-no-encontrado' });
     const repositorio = { actualizarExistencias } as unknown as ProductoRepository;
-    const servicio = new ProductosService(repositorio);
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     await expect(
       servicio.ajustarExistencias(99, { cantidadDisponible: 5 }),
@@ -106,10 +111,49 @@ describe('ProductosService.ajustarExistencias', () => {
       .fn()
       .mockResolvedValue({ estado: 'inventario-no-encontrado' });
     const repositorio = { actualizarExistencias } as unknown as ProductoRepository;
-    const servicio = new ProductosService(repositorio);
+    const servicio = new ProductosService(repositorio, {} as CategoriasService);
 
     await expect(
       servicio.ajustarExistencias(1, { cantidadDisponible: 5 }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('ProductosService con CategoriasService', () => {
+  const datosCreacion = {
+    nombre: 'Mouse',
+    precio: 50000,
+    imagenUrl: 'https://ejemplo.com/mouse.jpg',
+    idCategoria: 99,
+    cantidadDisponible: 5,
+  };
+
+  it('rechaza crear un producto con una categoría inexistente', async () => {
+    const crearConInventario = jest.fn();
+    const existe = jest.fn().mockResolvedValue(false);
+    const servicio = new ProductosService(
+      { crearConInventario } as unknown as ProductoRepository,
+      { existe } as unknown as CategoriasService,
+    );
+
+    await expect(servicio.crear(datosCreacion)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(existe).toHaveBeenCalledWith(99);
+    expect(crearConInventario).not.toHaveBeenCalled();
+  });
+
+  it('rechaza cambiar a una categoría inexistente sin tocar el producto', async () => {
+    const actualizarConInventario = jest.fn();
+    const existe = jest.fn().mockResolvedValue(false);
+    const servicio = new ProductosService(
+      { actualizarConInventario } as unknown as ProductoRepository,
+      { existe } as unknown as CategoriasService,
+    );
+
+    await expect(
+      servicio.actualizar(1, { idCategoria: 99 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(actualizarConInventario).not.toHaveBeenCalled();
   });
 });

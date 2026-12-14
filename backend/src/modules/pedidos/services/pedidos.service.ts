@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { CrearPedidoDto } from '../dto/crear-pedido.dto';
+import { CambiarEstadoPedidoDto } from '../dto/cambiar-estado-pedido.dto';
 import { PedidoCreadoRespuestaDto } from '../dto/pedido-creado-respuesta.dto';
 import {
   PedidoAdministrativoDto,
@@ -65,5 +66,36 @@ export class PedidosService {
     }
 
     return new PedidoDetalleAdministrativoDto(pedido);
+  }
+
+  async cambiarEstado(
+    id: number,
+    dto: CambiarEstadoPedidoDto,
+    idUsuario: number,
+  ): Promise<PedidoDetalleAdministrativoDto> {
+    const resultado = await this.repositorioPedido.cambiarEstado(
+      id,
+      dto.estado,
+      idUsuario,
+    );
+
+    switch (resultado.estado) {
+      case 'actualizado':
+        return new PedidoDetalleAdministrativoDto(resultado.pedido);
+      case 'no-encontrado':
+        throw new NotFoundException(`El pedido con ID ${id} no existe`);
+      case 'estado-no-encontrado':
+        throw new BadRequestException(
+          `El estado ${resultado.estadoSolicitado} no existe`,
+        );
+      case 'transicion-invalida':
+        throw new ConflictException(
+          `No se puede cambiar el pedido de ${resultado.estadoActual} a ${resultado.estadoSolicitado}`,
+        );
+      case 'inventario-no-disponible':
+        throw new ConflictException(
+          `No se pudo restituir el inventario del producto ${resultado.idProducto}`,
+        );
+    }
   }
 }
