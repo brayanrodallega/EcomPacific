@@ -1,9 +1,9 @@
 -- HU-01: Datos de prueba para consultar el catálogo de productos
 
--- Requisito: haber ejecutado antes eccomercePacific.sql
+-- Requisito: haber ejecutado antes database/esquema/esquema-inicial.sql
 -- Cómo cargarlo:
---   1. mysql -u root -p < eccomercePacific.sql
---   2. mysql -u root -p < HU-01_datos_prueba_catalogo.sql
+--   1. mysql -u root -p < database/esquema/esquema-inicial.sql
+--   2. mysql -u root -p < database/qa/esquema-inicial/HU-01-datos-catalogo.sql
 
 
 USE e_commercePacific;

@@ -37,7 +37,7 @@ El navegador consume la API REST por HTTP. Solo el backend se conecta a MySQL.
 | --- | --- |
 | [`frontend/frontend-app/`](frontend/frontend-app/) | Aplicación web y servicios que consumen la API. |
 | [`backend/`](backend/) | API REST, módulos de negocio y migraciones. |
-| [`database/`](database/) | Diagramas, modelo relacional y SQL del diseño inicial. |
+| [`database/`](database/) | Diagramas, SQL de referencia y datos de pruebas. |
 | [`docs/`](docs/) | Contratos, decisiones y evidencias técnicas de las historias. |
 
 ```text
@@ -45,7 +45,7 @@ EcomPacific/
 ├── backend/                  # API REST y migraciones
 ├── frontend/
 │   └── frontend-app/         # Aplicación web
-├── database/                 # Diagramas, modelo relacional y SQL de diseño
+├── database/                 # Diagramas, SQL de referencia y datos de pruebas
 ├── docs/                     # Contratos y evidencias técnicas por historia
 ├── README.md                 # Guía general del repositorio
 └── LICENSE
@@ -112,13 +112,9 @@ El árbol muestra las carpetas que intervienen en los flujos descritos. Los deta
 
 ### Base de datos
 
-En `database/` se conservan los tres entregables del diseño inicial:
+La carpeta [`database/`](database/) separa los [diagramas](database/modelos/), el [SQL del diseño inicial](database/esquema/esquema-inicial.sql) y los [datos de prueba](database/qa/). Su [guía](database/README.md) indica qué usa cada esquema y en qué orden se cargan los datos de HU-01 y HU-02.
 
-- [Diagrama entidad–relación](database/ModeloER.jpeg): entidades, relaciones y cardinalidades.
-- [Modelo relacional](database/modelorelacional.jpeg): tablas y relaciones mediante claves.
-- [Script SQL inicial](database/eccomercePacific.sql): definición de referencia del esquema en MySQL.
-
-La aplicación se instala con las [migraciones versionadas de Sequelize](backend/src/migrations/), que crean el esquema usado por el backend. No apliques también el SQL de diseño sobre esa misma base. MySQL Workbench es opcional si prefieres administrar la instancia desde una interfaz gráfica.
+Para instalar la aplicación usa las [migraciones versionadas de Sequelize](backend/src/migrations/). No apliques además el SQL del diseño inicial sobre esa misma base. MySQL Workbench es opcional.
 
 ## Configuración del entorno
 
