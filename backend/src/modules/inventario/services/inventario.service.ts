@@ -1,0 +1,132 @@
+import { Injectable } from '@nestjs/common';
+import { Transaction } from 'sequelize';
+import { Inventario } from '../entities/inventario.entity';
+import {
+  InventarioRepository,
+  ItemInventario,
+} from '../repositories/inventario.repository';
+
+export type ResultadoReservaInventario =
+  | { estado: 'reservado' }
+  | {
+      estado: 'stock-insuficiente';
+      idProducto: number;
+      cantidadDisponible: number;
+    };
+
+@Injectable()
+export class InventarioService {
+  constructor(
+    private readonly repositorioInventario: InventarioRepository,
+  ) {}
+
+  async reservar(
+    items: ItemInventario[],
+    transaccion: Transaction,
+  ): Promise<ResultadoReservaInventario> {
+    const cantidades = this.agruparCantidades(items);
+    const idsProductos = [...cantidades.keys()].sort((a, b) => a - b);
+
+    const inventarios = await this.repositorioInventario.buscarPorProductos(
+      idsProductos,
+      transaccion,
+      true,
+    );
+
+    const inventariosPorProducto = this.agruparPorProducto(inventarios);
+
+    for (const idProducto of idsProductos) {
+      const disponible = this.sumarDisponible(
+        inventariosPorProducto.get(idProducto) ?? [],
+      );
+      const solicitado = cantidades.get(idProducto) ?? 0;
+
+      if (disponible < solicitado) {
+        return {
+          estado: 'stock-insuficiente',
+          idProducto,
+          cantidadDisponible: disponible,
+        };
+      }
+    }
+
+    for (const idProducto of idsProductos) {
+      await this.descontar(
+        idProducto,
+        cantidades.get(idProducto) ?? 0,
+        inventariosPorProducto.get(idProducto) ?? [],
+        transaccion,
+      );
+    }
+
+    return { estado: 'reservado' };
+  }
+
+  private agruparCantidades(items: ItemInventario[]): Map<number, number> {
+    const cantidades = new Map<number, number>();
+
+    for (const item of items) {
+      cantidades.set(
+        item.idProducto,
+        (cantidades.get(item.idProducto) ?? 0) + item.cantidad,
+      );
+    }
+
+    return cantidades;
+  }
+
+  private agruparPorProducto(
+    inventarios: Inventario[],
+  ): Map<number, Inventario[]> {
+    const agrupados = new Map<number, Inventario[]>();
+
+    for (const inventario of inventarios) {
+      const lista = agrupados.get(inventario.idProducto) ?? [];
+      lista.push(inventario);
+      agrupados.set(inventario.idProducto, lista);
+    }
+
+    return agrupados;
+  }
+
+  private sumarDisponible(inventarios: Inventario[]): number {
+    return inventarios.reduce(
+      (total, inventario) =>
+        total + Number(inventario.cantidadDisponible || 0),
+      0,
+    );
+  }
+
+  private async descontar(
+    idProducto: number,
+    cantidad: number,
+    inventarios: Inventario[],
+    transaccion: Transaction,
+  ): Promise<void> {
+    let restante = cantidad;
+
+    for (const inventario of inventarios) {
+      if (restante <= 0) {
+        break;
+      }
+
+      const disponible = Number(inventario.cantidadDisponible);
+      const descontar = Math.min(disponible, restante);
+
+      if (descontar <= 0) {
+        continue;
+      }
+
+      const nuevaCantidad = disponible - descontar;
+
+      await this.repositorioInventario.actualizarCantidad(
+        inventario.id,
+        nuevaCantidad,
+        transaccion,
+      );
+
+      inventario.cantidadDisponible = nuevaCantidad;
+      restante -= descontar;
+    }
+  }
+}

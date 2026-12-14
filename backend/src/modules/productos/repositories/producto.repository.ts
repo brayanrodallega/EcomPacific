@@ -1,5 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { getModelToken } from '@nestjs/sequelize';
+import { Op, Transaction } from 'sequelize';
 import { Producto } from '../entities/producto.entity';
 import { Inventario } from '@modules/inventario/entities/inventario.entity';
 import { Categoria } from '@modules/categorias/entities/categoria.entity';
@@ -78,6 +79,22 @@ export class ProductoRepository {
           model: Categoria,
         },
       ],
+    });
+  }
+
+  async buscarPorIdsConBloqueo(
+    ids: number[],
+    transaccion: Transaction,
+  ): Promise<Producto[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    return this.modeloProducto.findAll({
+      where: { id: { [Op.in]: ids } },
+      order: [['id', 'ASC']],
+      transaction: transaccion,
+      lock: transaccion.LOCK.UPDATE,
     });
   }
 
